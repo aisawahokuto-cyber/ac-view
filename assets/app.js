@@ -407,6 +407,7 @@ async function renderAdmin(message) {
       <button class="btn secondary" id="export-btn" type="button">JSONエクスポート（バックアップ）</button>
       <label class="btn secondary" for="import-file" style="cursor:pointer">JSONインポート</label>
       <input id="import-file" type="file" accept="application/json" hidden>
+      <span id="import-status" class="hint" role="status"></span>
       ${API_URL ? `<button class="btn secondary" id="logout-btn" type="button">ログアウト</button>` : `<button class="btn secondary" id="reset-btn" type="button">初期データ（自律憲章のみ）に戻す</button>`}
     </div>
     <p class="result-meta">登録 ${list.length} 件（下書き含む）</p>
@@ -436,15 +437,19 @@ async function renderAdmin(message) {
   });
   document.getElementById("import-file").addEventListener("change", async (e) => {
     const file = e.target.files[0];
+    const status = document.getElementById("import-status");
     if (!file) return;
     try {
+      if (status) status.textContent = "インポートしています…";
       const imported = JSON.parse(await file.text());
       if (!Array.isArray(imported)) throw new Error("JSON配列ではありません");
       // 確認ダイアログは出さない（ファイル選択をもって実行。同じIDの規則は上書き）
       for (const r of imported) await saveRule(r, true);
       await loadRules(true);
       renderAdmin(imported.length + " 件をインポートしました。");
-    } catch (err) { alert("インポートに失敗しました：" + err.message); }
+    } catch (err) {
+      if (status) status.textContent = "インポートに失敗しました：" + err.message;
+    } finally { e.target.value = ""; }
   });
   const logout = document.getElementById("logout-btn");
   if (logout) logout.addEventListener("click", async () => {
