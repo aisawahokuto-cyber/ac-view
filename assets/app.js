@@ -239,7 +239,7 @@ function renderSearch() {
         ${list.length ? `<ul class="result-list">
         ${list.map((r) => `
           <li class="result-item">
-            <a class="rule-title" href="#/rule/${encodeURIComponent(r.id)}">${esc(r.importance || "")} ${highlight(r.title, s.q)}${r.number ? `（${esc(r.number)}）` : ""}</a>
+            <a class="rule-title" href="#/rule/${encodeURIComponent(r.id)}">${highlight(r.title, s.q)}${r.number ? `（${esc(r.number)}）` : ""}</a>
             <div class="result-meta-line">
               <span class="badge cat">${esc(r.category)}</span>${statusBadge(r.status)}
               <span>公布日 ${fmtDate(r.promulgated)}</span>
@@ -361,7 +361,7 @@ function renderDetail(id, versionIdx) {
       (String(r.basis || "").includes(rule.title) || String(r.body || "").includes(rule.title) ||
        (rule.number && String(r.basis || "").includes(rule.number))));
     citeHtml = citing.length
-      ? `<ul class="result-list">${citing.map((r) => `<li class="result-item"><a class="rule-title" href="#/rule/${encodeURIComponent(r.id)}">${esc(r.importance || "")} ${esc(r.title)}${r.number ? `（${esc(r.number)}）` : ""}</a></li>`).join("")}</ul>`
+      ? `<ul class="result-list">${citing.map((r) => `<li class="result-item"><a class="rule-title" href="#/rule/${encodeURIComponent(r.id)}">${esc(r.title)}${r.number ? `（${esc(r.number)}）` : ""}</a></li>`).join("")}</ul>`
       : `<p>この規則を引用している規則はありません。</p>`;
   }
   const historyItems = [
@@ -373,7 +373,7 @@ function renderDetail(id, versionIdx) {
   <section class="detail-band">
     <div class="detail-band-top">
       <span class="doc-icon" aria-hidden="true">▤</span>
-      <h1>${esc(rule.importance || "")} ${esc(rule.title)}${rule.number ? `（${esc(rule.number)}）` : ""}</h1>
+      <h1>${esc(rule.title)}${rule.number ? `（${esc(rule.number)}）` : ""}</h1>
       <span class="badge cat">${esc(rule.category)}</span>
       ${statusBadge(rule.status)}
       ${versions.length ? `<span class="badge">過去の条文あり</span>` : ""}
@@ -663,7 +663,7 @@ function renderForm(id) {
     promulgated: document.getElementById("f-promulgated").value,
     enforced: document.getElementById("f-enforced").value,
     abolished: document.getElementById("f-abolished").value,
-    importance: document.getElementById("f-importance").value,
+    importance: "",
     basis: document.getElementById("f-basis").value.trim(),
     amendments: document.getElementById("f-amendments").value.trim(),
     body: document.getElementById("f-body").value.trim(),
