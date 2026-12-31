@@ -352,7 +352,7 @@ function renderDetail(id, versionIdx) {
         kind === "same" ? `<p class="diff-same">${esc(line)}</p>`
         : kind === "add" ? `<p class="diff-add">${esc(line)}</p>`
         : `<p class="diff-del">${esc(line)}</p>`).join("");
-      compareHtml = `<p class="diff-note">直前の条文（${older.enforced ? fmtDate(older.enforced) + " 施行" : "過去の条文"}）との比較です。<span class="diff-add-inline">追加・改正後</span>／<span class="diff-del-inline">削除・改正前</span></p><div class="body-text diff-body">${rows}</div>`;
+      compareHtml = `<p class="diff-note">直前の条文（${older.enforced ? fmtDate(older.enforced) + " 施行" : "過去の条文"}）との比較です。<span class="diff-add-inline">追加・改正後</span>／<span class="diff-del-inline">削除・改正前</span> <button type="button" id="diff-prev">▲前の差分箇所</button> <button type="button" id="diff-next">▼次の差分箇所</button></p><div class="body-text diff-body">${rows}</div>`;
     }
   }
   let citeHtml = "";
@@ -392,11 +392,15 @@ function renderDetail(id, versionIdx) {
   </section>
   <div class="detail-layout">
     <aside class="toc">
-      <h2>規則改正履歴</h2>
-      ${historyItems}
-      ${amendments.length && !versions.length ? amendments.map((a) => `<div class="history-item">${esc(a)}</div>`).join("") : ""}
-      <h2>目次</h2>
-      ${toc.length ? `<ul>${toc.map((t) => `<li class="${t.chapter ? "chapter" : "article"}"><a href="javascript:void(0)" data-target="${t.id}">${esc(t.label)}</a></li>`).join("")}</ul>` : "<p>目次はありません。</p>"}
+      <details class="toc-section" open>
+        <summary>規則改正履歴</summary>
+        ${historyItems}
+        ${amendments.length && !versions.length ? amendments.map((a) => `<div class="history-item">${esc(a)}</div>`).join("") : ""}
+      </details>
+      <details class="toc-section" open>
+        <summary>目次</summary>
+        ${toc.length ? `<ul>${toc.map((t) => `<li class="${t.chapter ? "chapter" : "article"}"><a href="javascript:void(0)" data-target="${t.id}">${esc(t.label)}</a></li>`).join("")}</ul>` : "<p>目次はありません。</p>"}
+      </details>
     </aside>
     <div class="body-col">
       <div class="segment">
@@ -404,7 +408,7 @@ function renderDetail(id, versionIdx) {
         <button type="button" data-tab="compare" class="${detailTab === "compare" ? "active" : ""}">条文比較</button>
         <button type="button" data-tab="cite" class="${detailTab === "cite" ? "active" : ""}">引用元</button>
       </div>
-      ${isPast ? `<div class="notice">${versions[versionIdx].enforced ? fmtDate(versions[versionIdx].enforced) + " 施行" : "過去"}の条文を表示しています。現行の条文は左の「規則改正履歴」から選べます。</div>` : ""}
+      ${isPast ? `<div class="notice point-in-time">時点　${versions[versionIdx].enforced ? fmtDate(versions[versionIdx].enforced) : "過去の条文"}（過去の条文を表示しています。現行の条文は「規則改正履歴」から選べます）</div>` : ""}
       ${detailTab === "body" ? `<article class="body-text">${html || "<p>本文は未登録です。</p>"}</article>`
         : detailTab === "compare" ? compareHtml : citeHtml}
       <div class="detail-bottombar">
@@ -417,6 +421,31 @@ function renderDetail(id, versionIdx) {
     </div>
   </div>`;
   document.getElementById("print-btn").addEventListener("click", () => window.print());
+  if (window.matchMedia("(max-width: 760px)").matches) {
+    app.querySelectorAll(".toc-section").forEach((d) => d.removeAttribute("open"));
+  }
+  const diffEls = [...app.querySelectorAll(".diff-add, .diff-del")];
+  let diffPos = -1;
+  const jumpDiff = (dir) => {
+    if (!diffEls.length) return;
+    diffPos = Math.min(diffEls.length - 1, Math.max(0, diffPos + dir));
+    diffEls[diffPos].scrollIntoView({ behavior: "smooth", block: "center" });
+  };
+  const dp = document.getElementById("diff-prev"), dn = document.getElementById("diff-next");
+  if (dp) dp.addEventListener("click", () => jumpDiff(-1));
+  if (dn) dn.addEventListener("click", () => jumpDiff(1));
+  // 目次の現在位置ハイライト
+  const tocLinks = [...app.querySelectorAll("[data-target]")];
+  if ("IntersectionObserver" in window && tocLinks.length) {
+    const obs = new IntersectionObserver((entries) => {
+      entries.forEach((en) => {
+        if (en.isIntersecting) {
+          tocLinks.forEach((a) => a.classList.toggle("active", a.dataset.target === en.target.id));
+        }
+      });
+    }, { rootMargin: "-80px 0px -70% 0px" });
+    tocLinks.forEach((a) => { const el = document.getElementById(a.dataset.target); if (el) obs.observe(el); });
+  }
   app.querySelectorAll("[data-tab]").forEach((b) => b.addEventListener("click", () => {
     detailTab = b.dataset.tab;
     renderDetail(id, versionIdx);
