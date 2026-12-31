@@ -6,7 +6,7 @@ const CFG = window.AC_VIEW_CONFIG || {};
 const API_URL = (CFG.apiUrl || "").trim().replace(/\/$/, "");
 const LS_KEY = "acview.rules.v1";
 const TOKEN_KEY = "acview.adminToken";
-const CATEGORIES = ["憲章", "細則", "布令", "通則", "達報", "総則", "その他"];
+const CATEGORIES = ["憲章", "細則", "布令", "達報", "総則", "その他"]; // 通則は細則に含む
 const FIELDS = ["憲章・規則規律", "交友・社会関係", "財政", "デジタル社会規範", "諸法", "その他"];
 const STATUSES = ["現行", "未施行", "廃止", "下書き"];
 const KANA_ROWS = ["あ", "か", "さ", "た", "な", "は", "ま", "や", "ら", "わ"];
@@ -105,7 +105,7 @@ async function apiPost(payload) {
   return data;
 }
 async function loadRules(admin) {
-  if (!API_URL) { rules = loadLocal(); loaded = true; return; }
+  if (!API_URL) { rules = loadLocal().map((r) => (r.category === "通則" ? { ...r, category: "細則" } : r)); loaded = true; return; }
   const token = sessionStorage.getItem(TOKEN_KEY) || "";
   if (admin && token) {
     const data = await apiPost({ action: "adminList", token });
@@ -118,6 +118,7 @@ async function loadRules(admin) {
       rules = seedRules();
     }
   }
+  rules = rules.map((r) => (r.category === "通則" ? { ...r, category: "細則" } : r));
   loaded = true;
 }
 function publicRules() { return rules.filter((r) => r.status !== "下書き"); }
@@ -469,6 +470,7 @@ async function renderAdmin(message) {
 }
 
 async function saveRule(rule, skipReload) {
+  if (rule.category === "通則") rule.category = "細則";
   rule.updatedAt = new Date().toISOString().slice(0, 10);
   if (API_URL) {
     await apiPost({ action: "upsert", token: adminToken(), rule });
