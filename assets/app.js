@@ -15,7 +15,7 @@ const app = document.getElementById("app");
 let rules = [];
 let loaded = false;
 let flashMessage = "";
-let searchState = { q: "", category: "", field: "", status: "現行", kana: "", sort: "number" };
+let searchState = { q: "", mode: "name", categories: [...CATEGORIES], field: "", status: "現行", kana: "", sort: "number" };
 
 /* ---------- utils ---------- */
 const esc = (s) => String(s ?? "").replace(/[&<>"']/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" }[c]));
@@ -142,12 +142,14 @@ function filteredRules() {
   const s = searchState;
   const q = norm(s.q);
   let list = publicRules().filter((r) => {
-    if (s.category && r.category !== s.category) return false;
+    if (!s.categories.includes(r.category)) return false;
     if (s.field && r.field !== s.field) return false;
     if (s.status && r.status !== s.status) return false;
     if (s.kana && kanaRow(r.reading) !== s.kana) return false;
     if (q) {
-      const hay = norm([r.title, r.reading, r.number, r.category, r.field, r.basis, r.body].join(" "));
+      const hay = s.mode === "name" ? norm([r.title, r.reading].join(" "))
+        : s.mode === "number" ? norm(r.number)
+        : norm([r.title, r.reading, r.number, r.category, r.field, r.basis, r.body].join(" "));
       if (!hay.includes(q)) return false;
     }
     return true;
@@ -163,85 +165,95 @@ function filteredRules() {
   return list;
 }
 function renderSearch() {
+  document.title = "AC-View｜愛沢北斗例規集";
   const s = searchState;
   const all = publicRules();
-  const counts = CATEGORIES.map((c) => [c, all.filter((r) => r.category === c && r.status === "現行").length]).filter(([, n]) => n > 0);
   const list = filteredRules();
+  const charter = all.find((r) => r.id === "jiritsu-kensho");
+  const placeholder = s.mode === "name" ? "検索規則名を入力してください。"
+    : s.mode === "number" ? "規則番号を入力してください。（例：令和八細十二）"
+    : "キーワードを入力してください。（本文も検索します）";
   app.innerHTML = `
-  <section class="hero">
-    <h1>愛沢北斗例規集</h1>
-    <p>自律憲章並びにそれに基づく細則・布令を検索・閲覧できます。規則名、規則番号（例：令和八細十二）、本文中の語句で検索できます。</p>
-    <div class="stats">
-      <span class="stat">現行規則 <b>${all.filter((r) => r.status === "現行").length}</b> 件</span>
-      ${counts.map(([c, n]) => `<span class="stat">${esc(c)} <b>${n}</b></span>`).join("")}
-    </div>
-  </section>
-
-  <section class="panel" aria-label="検索条件">
-    <h2>規則検索</h2>
+  <div class="search-wrap">
     <form id="search-form">
-      <div class="search-grid">
-        <div class="field"><label for="q">キーワード（規則名・番号・本文）</label>
-          <input id="q" type="search" value="${esc(s.q)}" placeholder="例：絶交 ／ 令和八細十二 ／ 容喙権"></div>
-        <div class="field"><label for="category">種別</label>
-          <select id="category"><option value="">すべて</option>${CATEGORIES.map((c) => `<option ${s.category === c ? "selected" : ""}>${c}</option>`).join("")}</select></div>
+      <div class="status-select-row">
+        <select id="status" aria-label="表示する規則の状態">
+          <option value="現行" ${s.status === "現行" ? "selected" : ""}>現行規則</option>
+          <option value="未施行" ${s.status === "未施行" ? "selected" : ""}>未施行の規則</option>
+          <option value="廃止" ${s.status === "廃止" ? "selected" : ""}>廃止された規則</option>
+          <option value="" ${s.status === "" ? "selected" : ""}>すべての状態</option>
+        </select>
+      </div>
+      <div class="mode-row" role="radiogroup" aria-label="検索方法">
+        <label><input type="radio" name="mode" value="name" ${s.mode === "name" ? "checked" : ""}>規則名</label>
+        <label><input type="radio" name="mode" value="keyword" ${s.mode === "keyword" ? "checked" : ""}>キーワード</label>
+        <label><input type="radio" name="mode" value="number" ${s.mode === "number" ? "checked" : ""}>規則番号</label>
+        ${charter ? `<a class="shortcut-btn" href="#/rule/${encodeURIComponent(charter.id)}">自律憲章</a>` : ""}
+      </div>
+      <div class="category-bar">
+        <span class="bar-label">規則種別</span>
+        ${CATEGORIES.map((c) => `<label><input type="checkbox" name="category" value="${c}" ${s.categories.includes(c) ? "checked" : ""}>${c}</label>`).join("")}
+      </div>
+      <div class="search-box">
+        <input id="q" type="search" value="${esc(s.q)}" placeholder="${placeholder}" aria-label="検索語">
+        <button type="submit" aria-label="検索"><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" aria-hidden="true"><circle cx="10.5" cy="10.5" r="7"/><line x1="16" y1="16" x2="22" y2="22"/></svg>検索</button>
+      </div>
+    </form>
+    <div class="info-box">自律憲章並びにそれに基づく細則・布令を検索・閲覧できます。現行規則は <b>${all.filter((r) => r.status === "現行").length} 件</b>登録されています。</div>
+
+    <div class="results-layout">
+      <aside class="filter-col" aria-label="絞り込み">
+        <h2>絞り込み</h2>
         <div class="field"><label for="field">分野</label>
           <select id="field"><option value="">すべて</option>${FIELDS.map((f) => `<option ${s.field === f ? "selected" : ""}>${f}</option>`).join("")}</select></div>
-        <div class="field"><label for="status">状態</label>
-          <select id="status"><option value="" ${s.status === "" ? "selected" : ""}>すべて</option>${STATUSES.filter((x) => x !== "下書き").map((x) => `<option ${s.status === x ? "selected" : ""}>${x}</option>`).join("")}</select></div>
-      </div>
-      <div class="field" style="margin-top:12px"><label>五十音（規則名の読み）</label>
-        <div class="kana-row">
-          <button type="button" class="kana-btn ${!s.kana ? "active" : ""}" data-kana="">すべて</button>
-          ${KANA_ROWS.map((k) => `<button type="button" class="kana-btn ${s.kana === k ? "active" : ""}" data-kana="${k}">${k}</button>`).join("")}
-        </div>
-      </div>
-      <div class="search-actions">
-        <button class="btn" type="submit">検索</button>
-        <button class="btn secondary" type="button" id="clear-btn">条件をクリア</button>
-        <span class="field" style="min-width:180px"><label for="sort">並び順</label>
+        <div class="field"><label>五十音（規則名の読み）</label>
+          <div class="kana-row">
+            <button type="button" class="kana-btn ${!s.kana ? "active" : ""}" data-kana="">すべて</button>
+            ${KANA_ROWS.map((k) => `<button type="button" class="kana-btn ${s.kana === k ? "active" : ""}" data-kana="${k}">${k}</button>`).join("")}
+          </div></div>
+        <div class="field"><label for="sort">並び順</label>
           <select id="sort">
             <option value="number" ${s.sort === "number" ? "selected" : ""}>種別・規則番号順</option>
             <option value="promulgated" ${s.sort === "promulgated" ? "selected" : ""}>公布日の新しい順</option>
             <option value="kana" ${s.sort === "kana" ? "selected" : ""}>五十音順</option>
             <option value="updated" ${s.sort === "updated" ? "selected" : ""}>更新日の新しい順</option>
-          </select></span>
-      </div>
-    </form>
-  </section>
-
-  <p class="result-meta">検索結果 ${list.length} 件</p>
-  ${list.length ? `
-  <table class="rules">
-    <thead><tr><th>規則名</th><th>規則番号</th><th>公布日／施行日</th><th>分野</th><th>状態</th></tr></thead>
-    <tbody>
-    ${list.map((r) => `
-      <tr>
-        <td><a class="rule-title" href="#/rule/${encodeURIComponent(r.id)}">${esc(r.importance || "")} ${highlight(r.title, s.q)}</a>
-          <div class="rule-sub"><span class="badge cat">${esc(r.category)}</span> ${esc(r.reading || "")}</div>
-          ${s.q ? `<div class="rule-sub">${snippet(r.body, s.q)}</div>` : ""}</td>
-        <td>${esc(r.number || "―")}</td>
-        <td>公布 ${fmtDate(r.promulgated)}<br>施行 ${fmtDate(r.enforced)}</td>
-        <td>${esc(r.field || "―")}</td>
-        <td>${statusBadge(r.status)}</td>
-      </tr>`).join("")}
-    </tbody>
-  </table>` : `<div class="empty">条件に合う規則がありません。キーワードや状態（廃止・未施行を含む）を見直してください。</div>`}
+          </select></div>
+        <button class="clear-link" type="button" id="clear-btn">検索条件をクリア</button>
+      </aside>
+      <section aria-label="検索結果">
+        <p class="result-meta">検索結果 ${list.length} 件</p>
+        ${list.length ? `<ul class="result-list">
+        ${list.map((r) => `
+          <li class="result-item">
+            <a class="rule-title" href="#/rule/${encodeURIComponent(r.id)}">${esc(r.importance || "")} ${highlight(r.title, s.q)}${r.number ? `（${esc(r.number)}）` : ""}</a>
+            <div class="result-meta-line">
+              <span class="badge cat">${esc(r.category)}</span>${statusBadge(r.status)}
+              <span>公布日 ${fmtDate(r.promulgated)}</span>
+              <span>施行日 ${fmtDate(r.enforced)}</span>
+              ${r.field ? `<span>${esc(r.field)}</span>` : ""}
+            </div>
+            ${s.q && s.mode === "keyword" ? `<div class="result-snippet">${snippet(r.body, s.q)}</div>` : ""}
+          </li>`).join("")}
+        </ul>` : `<div class="empty">条件に合う規則がありません。検索方法や状態（廃止・未施行を含む）を見直してください。</div>`}
+      </section>
+    </div>
+  </div>
   `;
   const form = document.getElementById("search-form");
   const apply = () => {
     searchState.q = document.getElementById("q").value.trim();
-    searchState.category = document.getElementById("category").value;
-    searchState.field = document.getElementById("field").value;
+    searchState.mode = form.querySelector('input[name="mode"]:checked').value;
+    searchState.categories = [...form.querySelectorAll('input[name="category"]:checked')].map((x) => x.value);
     searchState.status = document.getElementById("status").value;
+    searchState.field = document.getElementById("field").value;
     searchState.sort = document.getElementById("sort").value;
     renderSearch();
   };
   form.addEventListener("submit", (e) => { e.preventDefault(); apply(); });
-  ["category", "field", "status", "sort"].forEach((id) => document.getElementById(id).addEventListener("change", apply));
-  document.getElementById("q").addEventListener("input", (e) => { searchState.q = e.target.value.trim(); });
+  form.querySelectorAll('input[name="mode"], input[name="category"]').forEach((el) => el.addEventListener("change", apply));
+  ["status", "field", "sort"].forEach((id) => document.getElementById(id).addEventListener("change", apply));
   document.getElementById("clear-btn").addEventListener("click", () => {
-    searchState = { q: "", category: "", field: "", status: "現行", kana: "", sort: "number" };
+    searchState = { q: "", mode: "name", categories: [...CATEGORIES], field: "", status: "現行", kana: "", sort: "number" };
     renderSearch();
   });
   app.querySelectorAll(".kana-btn").forEach((b) => b.addEventListener("click", () => { searchState.kana = b.dataset.kana; apply(); }));
@@ -282,42 +294,61 @@ function renderBody(body, q) {
 function renderDetail(id) {
   const rule = publicRules().find((r) => r.id === id) || rules.find((r) => r.id === id);
   if (!rule) {
-    app.innerHTML = `<div class="empty">規則が見つかりませんでした。<br><a href="#/">検索画面へ戻る</a></div>`;
+    app.innerHTML = `<div class="empty" style="margin-top:40px">規則が見つかりませんでした。<br><a href="#/">検索画面へ戻る</a></div>`;
     return;
   }
   document.title = `${rule.title}｜AC-View 愛沢北斗例規集`;
-  const { html, toc } = renderBody(rule.body, searchState.q);
+  const { html, toc } = renderBody(rule.body, searchState.mode === "keyword" ? searchState.q : "");
   const sorted = filteredRules().length ? filteredRules() : publicRules();
   const idx = sorted.findIndex((r) => r.id === id);
   const prev = idx > 0 ? sorted[idx - 1] : null;
   const next = idx >= 0 && idx < sorted.length - 1 ? sorted[idx + 1] : null;
+  const amendments = String(rule.amendments || "").split("\n").map((x) => x.trim()).filter(Boolean);
   app.innerHTML = `
-  <div class="toolbar">
-    <a class="btn secondary small" href="#/">← 検索結果へ</a>
-    <button class="btn secondary small" id="copy-link" type="button">この規則のリンクをコピー</button>
-    <button class="btn secondary small" id="print-btn" type="button">印刷</button>
-    ${prev ? `<a class="btn secondary small" href="#/rule/${encodeURIComponent(prev.id)}">前の規則：${esc(prev.title)}</a>` : ""}
-    ${next ? `<a class="btn secondary small" href="#/rule/${encodeURIComponent(next.id)}">次の規則：${esc(next.title)}</a>` : ""}
-  </div>
-  <section class="detail-head">
-    <div><span class="badge cat">${esc(rule.category)}</span> ${statusBadge(rule.status)} <span class="detail-number">${esc(rule.number || "")}</span></div>
-    <h1>${esc(rule.importance || "")} ${esc(rule.title)}</h1>
-    <table class="meta-table">
-      <tr><th>規則番号</th><td>${esc(rule.number || "―")}</td><th>種別／分野</th><td>${esc(rule.category)}／${esc(rule.field || "―")}</td></tr>
-      <tr><th>公布日</th><td>${fmtDate(rule.promulgated)}</td><th>施行日</th><td>${fmtDate(rule.enforced)}</td></tr>
-      ${rule.abolished ? `<tr><th>廃止日</th><td colspan="3">${fmtDate(rule.abolished)}</td></tr>` : ""}
-      ${rule.basis ? `<tr><th>根拠規定</th><td colspan="3">${esc(rule.basis)}</td></tr>` : ""}
-      ${rule.amendments ? `<tr><th>改正履歴</th><td colspan="3">${esc(rule.amendments).replace(/\n/g, "<br>")}</td></tr>` : ""}
-      <tr><th>最終更新</th><td colspan="3">${fmtDate(rule.updatedAt)}</td></tr>
-    </table>
+  <section class="detail-band">
+    <div class="detail-band-top">
+      <span class="doc-icon" aria-hidden="true">▤</span>
+      <h1>${esc(rule.importance || "")} ${esc(rule.title)}${rule.number ? `（${esc(rule.number)}）` : ""}</h1>
+      <span class="badge cat">${esc(rule.category)}</span>
+      ${statusBadge(rule.status)}
+    </div>
+    <details>
+      <summary>規則詳細</summary>
+      <table class="meta-table">
+        <tr><th>規則番号</th><td>${esc(rule.number || "―")}</td><th>種別／分野</th><td>${esc(rule.category)}／${esc(rule.field || "―")}</td></tr>
+        <tr><th>公布日</th><td>${fmtDate(rule.promulgated)}</td><th>施行日</th><td>${fmtDate(rule.enforced)}</td></tr>
+        ${rule.abolished ? `<tr><th>廃止日</th><td colspan="3">${fmtDate(rule.abolished)}</td></tr>` : ""}
+        ${rule.basis ? `<tr><th>根拠規定</th><td colspan="3">${esc(rule.basis)}</td></tr>` : ""}
+        ${rule.amendments ? `<tr><th>改正履歴</th><td colspan="3">${esc(rule.amendments).replace(/\n/g, "<br>")}</td></tr>` : ""}
+        <tr><th>最終更新</th><td colspan="3">${fmtDate(rule.updatedAt)}</td></tr>
+      </table>
+    </details>
   </section>
   <div class="detail-layout">
-    <aside class="toc"><h2>目次</h2>
-      ${toc.length ? `<ul>${toc.map((t) => `<li class="${t.chapter ? "chapter" : ""}"><a href="javascript:void(0)" data-target="${t.id}">${esc(t.label)}</a></li>`).join("")}</ul>` : "<p>目次はありません。</p>"}
+    <aside class="toc">
+      <h2 id="history-head">改正履歴</h2>
+      <div class="history-item current">▤ ${fmtDate(rule.enforced)} 施行<div class="sub">（${esc(rule.number || rule.title)}）★現在施行中</div></div>
+      ${amendments.map((a) => `<div class="history-item">${esc(a)}</div>`).join("")}
+      <h2>目次</h2>
+      ${toc.length ? `<ul>${toc.map((t) => `<li class="${t.chapter ? "chapter" : "article"}"><a href="javascript:void(0)" data-target="${t.id}">${esc(t.label)}</a></li>`).join("")}</ul>` : "<p>目次はありません。</p>"}
     </aside>
-    <article class="body-text">${html || "<p>本文は未登録です。</p>"}</article>
+    <div class="body-col">
+      <div class="segment"><button type="button" class="active">条文</button><button type="button" id="seg-history">改正履歴</button></div>
+      <article class="body-text">${html || "<p>本文は未登録です。</p>"}</article>
+      <div class="detail-bottombar">
+        <a class="spacer" href="#/">← 検索結果へ</a>
+        ${prev ? `<a href="#/rule/${encodeURIComponent(prev.id)}">前の規則：${esc(prev.title)}</a>` : ""}
+        ${next ? `<a href="#/rule/${encodeURIComponent(next.id)}">次の規則：${esc(next.title)}</a>` : ""}
+        <button id="copy-link" type="button">リンクをコピー</button>
+        <button id="print-btn" type="button">印刷</button>
+      </div>
+    </div>
   </div>`;
   document.getElementById("print-btn").addEventListener("click", () => window.print());
+  document.getElementById("seg-history").addEventListener("click", () => {
+    const el = document.getElementById("history-head");
+    if (el) el.scrollIntoView({ behavior: "smooth", block: "start" });
+  });
   document.getElementById("copy-link").addEventListener("click", async (e) => {
     try { await navigator.clipboard.writeText(location.href); e.target.textContent = "コピーしました"; }
     catch (_) { e.target.textContent = location.href; }
