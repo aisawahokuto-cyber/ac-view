@@ -1,0 +1,564 @@
+"use strict";
+/* AC-View 愛沢北斗例規集
+   - config.js の apiUrl が空: ローカルモード（localStorage）
+   - apiUrl あり: GAS（Google Apps Script）API モード */
+const CFG = window.AC_VIEW_CONFIG || {};
+const API_URL = (CFG.apiUrl || "").trim().replace(/\/$/, "");
+const LS_KEY = "acview.rules.v1";
+const TOKEN_KEY = "acview.adminToken";
+const CATEGORIES = ["憲章", "細則", "布令", "通則", "達報", "総則", "その他"];
+const FIELDS = ["憲章・規則規律", "交友・社会関係", "財政", "デジタル社会規範", "諸法", "その他"];
+const STATUSES = ["現行", "未施行", "廃止", "下書き"];
+const KANA_ROWS = ["あ", "か", "さ", "た", "な", "は", "ま", "や", "ら", "わ"];
+const app = document.getElementById("app");
+
+let rules = [];
+let loaded = false;
+let flashMessage = "";
+let searchState = { q: "", category: "", field: "", status: "現行", kana: "", sort: "number" };
+
+/* ---------- utils ---------- */
+const esc = (s) => String(s ?? "").replace(/[&<>"']/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" }[c]));
+const norm = (s) => String(s ?? "").normalize("NFKC").toLowerCase().replace(/[\s　]/g, "");
+function fmtDate(iso) {
+  if (!iso) return "―";
+  const m = String(iso).match(/^(\d{4})-(\d{2})-(\d{2})/);
+  if (!m) return esc(iso);
+  const y = +m[1], mo = +m[2], d = +m[3];
+  // 令和: 2019-05-01 以降（2019年=令和元年）
+  let era = "";
+  if (y >= 2019) era = `（令和${y - 2018 === 1 ? "元" : y - 2018}年${mo}月${d}日）`;
+  return `${y}年${mo}月${d}日${era}`;
+}
+function kanaRow(reading) {
+  const first = String(reading || "").trim().charAt(0);
+  const map = { あ: "あいうえお", か: "かきくけこがぎぐげご", さ: "さしすせそざじずぜぞ", た: "たちつてとだぢづでど", な: "なにぬねの", は: "はひふへほばびぶべぼぱぴぷぺぽ", ま: "まみむめも", や: "やゆよ", ら: "らりるれろ", わ: "わをん" };
+  for (const row of KANA_ROWS) if (map[row].includes(first)) return row;
+  return "";
+}
+const KANJI_NUM = { 〇: 0, 零: 0, 一: 1, 二: 2, 三: 3, 四: 4, 五: 5, 六: 6, 七: 7, 八: 8, 九: 9 };
+function kanjiToNum(s) {
+  s = String(s || "");
+  if (/^\d+$/.test(s)) return +s;
+  let total = 0, cur = 0, seen = false;
+  for (const ch of s) {
+    if (ch in KANJI_NUM) { cur = KANJI_NUM[ch]; seen = true; }
+    else if (ch === "十") { total += (cur || 1) * 10; cur = 0; seen = true; }
+    else if (ch === "百") { total += (cur || 1) * 100; cur = 0; seen = true; }
+  }
+  return seen ? total + cur : 9999;
+}
+function numberSortKey(rule) {
+  const catOrder = CATEGORIES.indexOf(rule.category);
+  const m = String(rule.number || "").match(/(?:細|布|通|達|総|第)([〇零一二三四五六七八九十百\d]+)/);
+  const n = m ? kanjiToNum(m[1]) : 9999;
+  const yearM = String(rule.number || "").match(/令和([〇零一二三四五六七八九十百\d]+)/);
+  const y = yearM ? kanjiToNum(yearM[1]) : 9999;
+  return [catOrder < 0 ? 99 : catOrder, y, n, rule.title || ""];
+}
+function statusBadge(status) {
+  const cls = status === "現行" ? "current" : status === "廃止" ? "abolished" : status === "未施行" ? "pending" : "draft";
+  return `<span class="badge ${cls}">${esc(status || "現行")}</span>`;
+}
+function highlight(text, q) {
+  const t = esc(text);
+  if (!q) return t;
+  const idx = norm(text).indexOf(norm(q));
+  if (idx < 0) return t;
+  // 正規化で位置がずれる場合があるため、単純一致を優先
+  const pos = text.indexOf(q);
+  if (pos < 0) return t;
+  return esc(text.slice(0, pos)) + "<mark>" + esc(text.slice(pos, pos + q.length)) + "</mark>" + esc(text.slice(pos + q.length));
+}
+function snippet(body, q) {
+  if (!q) return "";
+  const pos = String(body || "").indexOf(q);
+  if (pos < 0) return "";
+  const start = Math.max(0, pos - 40);
+  return (start > 0 ? "…" : "") + highlight(String(body).slice(start, pos + q.length + 60).replace(/\n/g, " "), q) + "…";
+}
+
+/* ---------- data layer ---------- */
+function seedRules() { return JSON.parse(JSON.stringify(window.AC_VIEW_SEED || [])); }
+function loadLocal() {
+  try {
+    const raw = localStorage.getItem(LS_KEY);
+    if (raw) return JSON.parse(raw);
+  } catch (e) { /* fallthrough */ }
+  const seed = seedRules();
+  localStorage.setItem(LS_KEY, JSON.stringify(seed));
+  return seed;
+}
+function saveLocal() { localStorage.setItem(LS_KEY, JSON.stringify(rules)); }
+async function apiGet(params) {
+  const url = API_URL + "?" + new URLSearchParams(params).toString();
+  const res = await fetch(url);
+  if (!res.ok) throw new Error("APIエラー (" + res.status + ")");
+  return res.json();
+}
+async function apiPost(payload) {
+  // text/plain で送り、CORSプリフライトを避ける（GAS向け）
+  const res = await fetch(API_URL, { method: "POST", headers: { "Content-Type": "text/plain;charset=utf-8" }, body: JSON.stringify(payload) });
+  if (!res.ok) throw new Error("APIエラー (" + res.status + ")");
+  const data = await res.json();
+  if (data && data.error) throw new Error(data.error);
+  return data;
+}
+async function loadRules(admin) {
+  if (!API_URL) { rules = loadLocal(); loaded = true; return; }
+  const token = sessionStorage.getItem(TOKEN_KEY) || "";
+  if (admin && token) {
+    const data = await apiPost({ action: "adminList", token });
+    rules = data.rules || [];
+  } else {
+    const data = await apiGet({ action: "list" });
+    rules = data.rules || [];
+    if (!rules.length && !admin) {
+      // GAS側が未投入でも、憲章だけは見えるようにする
+      rules = seedRules();
+    }
+  }
+  loaded = true;
+}
+function publicRules() { return rules.filter((r) => r.status !== "下書き"); }
+
+/* ---------- routing ---------- */
+function route() {
+  const hash = location.hash || "#/";
+  const parts = hash.replace(/^#\//, "").split("/");
+  window.scrollTo(0, 0);
+  if (parts[0] === "rule" && parts[1]) return renderDetail(decodeURIComponent(parts[1]));
+  if (parts[0] === "admin") {
+    if (parts[1] === "new") return renderForm(null);
+    if (parts[1] === "edit" && parts[2]) return renderForm(decodeURIComponent(parts[2]));
+    return renderAdmin();
+  }
+  return renderSearch();
+}
+window.addEventListener("hashchange", route);
+
+/* ---------- 検索画面 ---------- */
+function filteredRules() {
+  const s = searchState;
+  const q = norm(s.q);
+  let list = publicRules().filter((r) => {
+    if (s.category && r.category !== s.category) return false;
+    if (s.field && r.field !== s.field) return false;
+    if (s.status && r.status !== s.status) return false;
+    if (s.kana && kanaRow(r.reading) !== s.kana) return false;
+    if (q) {
+      const hay = norm([r.title, r.reading, r.number, r.category, r.field, r.basis, r.body].join(" "));
+      if (!hay.includes(q)) return false;
+    }
+    return true;
+  });
+  if (s.sort === "promulgated") list.sort((a, b) => String(b.promulgated || "").localeCompare(String(a.promulgated || "")));
+  else if (s.sort === "kana") list.sort((a, b) => String(a.reading || a.title).localeCompare(String(b.reading || b.title), "ja"));
+  else if (s.sort === "updated") list.sort((a, b) => String(b.updatedAt || "").localeCompare(String(a.updatedAt || "")));
+  else list.sort((a, b) => {
+    const ka = numberSortKey(a), kb = numberSortKey(b);
+    for (let i = 0; i < ka.length; i++) { if (ka[i] < kb[i]) return -1; if (ka[i] > kb[i]) return 1; }
+    return 0;
+  });
+  return list;
+}
+function renderSearch() {
+  const s = searchState;
+  const all = publicRules();
+  const counts = CATEGORIES.map((c) => [c, all.filter((r) => r.category === c && r.status === "現行").length]).filter(([, n]) => n > 0);
+  const list = filteredRules();
+  app.innerHTML = `
+  <section class="hero">
+    <h1>愛沢北斗例規集</h1>
+    <p>自律憲章並びにそれに基づく細則・布令を検索・閲覧できます。規則名、規則番号（例：令和八細十二）、本文中の語句で検索できます。</p>
+    <div class="stats">
+      <span class="stat">現行規則 <b>${all.filter((r) => r.status === "現行").length}</b> 件</span>
+      ${counts.map(([c, n]) => `<span class="stat">${esc(c)} <b>${n}</b></span>`).join("")}
+    </div>
+  </section>
+
+  <section class="panel" aria-label="検索条件">
+    <h2>規則検索</h2>
+    <form id="search-form">
+      <div class="search-grid">
+        <div class="field"><label for="q">キーワード（規則名・番号・本文）</label>
+          <input id="q" type="search" value="${esc(s.q)}" placeholder="例：絶交 ／ 令和八細十二 ／ 容喙権"></div>
+        <div class="field"><label for="category">種別</label>
+          <select id="category"><option value="">すべて</option>${CATEGORIES.map((c) => `<option ${s.category === c ? "selected" : ""}>${c}</option>`).join("")}</select></div>
+        <div class="field"><label for="field">分野</label>
+          <select id="field"><option value="">すべて</option>${FIELDS.map((f) => `<option ${s.field === f ? "selected" : ""}>${f}</option>`).join("")}</select></div>
+        <div class="field"><label for="status">状態</label>
+          <select id="status"><option value="" ${s.status === "" ? "selected" : ""}>すべて</option>${STATUSES.filter((x) => x !== "下書き").map((x) => `<option ${s.status === x ? "selected" : ""}>${x}</option>`).join("")}</select></div>
+      </div>
+      <div class="field" style="margin-top:12px"><label>五十音（規則名の読み）</label>
+        <div class="kana-row">
+          <button type="button" class="kana-btn ${!s.kana ? "active" : ""}" data-kana="">すべて</button>
+          ${KANA_ROWS.map((k) => `<button type="button" class="kana-btn ${s.kana === k ? "active" : ""}" data-kana="${k}">${k}</button>`).join("")}
+        </div>
+      </div>
+      <div class="search-actions">
+        <button class="btn" type="submit">検索</button>
+        <button class="btn secondary" type="button" id="clear-btn">条件をクリア</button>
+        <span class="field" style="min-width:180px"><label for="sort">並び順</label>
+          <select id="sort">
+            <option value="number" ${s.sort === "number" ? "selected" : ""}>種別・規則番号順</option>
+            <option value="promulgated" ${s.sort === "promulgated" ? "selected" : ""}>公布日の新しい順</option>
+            <option value="kana" ${s.sort === "kana" ? "selected" : ""}>五十音順</option>
+            <option value="updated" ${s.sort === "updated" ? "selected" : ""}>更新日の新しい順</option>
+          </select></span>
+      </div>
+    </form>
+  </section>
+
+  <p class="result-meta">検索結果 ${list.length} 件</p>
+  ${list.length ? `
+  <table class="rules">
+    <thead><tr><th>規則名</th><th>規則番号</th><th>公布日／施行日</th><th>分野</th><th>状態</th></tr></thead>
+    <tbody>
+    ${list.map((r) => `
+      <tr>
+        <td><a class="rule-title" href="#/rule/${encodeURIComponent(r.id)}">${esc(r.importance || "")} ${highlight(r.title, s.q)}</a>
+          <div class="rule-sub"><span class="badge cat">${esc(r.category)}</span> ${esc(r.reading || "")}</div>
+          ${s.q ? `<div class="rule-sub">${snippet(r.body, s.q)}</div>` : ""}</td>
+        <td>${esc(r.number || "―")}</td>
+        <td>公布 ${fmtDate(r.promulgated)}<br>施行 ${fmtDate(r.enforced)}</td>
+        <td>${esc(r.field || "―")}</td>
+        <td>${statusBadge(r.status)}</td>
+      </tr>`).join("")}
+    </tbody>
+  </table>` : `<div class="empty">条件に合う規則がありません。キーワードや状態（廃止・未施行を含む）を見直してください。</div>`}
+  `;
+  const form = document.getElementById("search-form");
+  const apply = () => {
+    searchState.q = document.getElementById("q").value.trim();
+    searchState.category = document.getElementById("category").value;
+    searchState.field = document.getElementById("field").value;
+    searchState.status = document.getElementById("status").value;
+    searchState.sort = document.getElementById("sort").value;
+    renderSearch();
+  };
+  form.addEventListener("submit", (e) => { e.preventDefault(); apply(); });
+  ["category", "field", "status", "sort"].forEach((id) => document.getElementById(id).addEventListener("change", apply));
+  document.getElementById("q").addEventListener("input", (e) => { searchState.q = e.target.value.trim(); });
+  document.getElementById("clear-btn").addEventListener("click", () => {
+    searchState = { q: "", category: "", field: "", status: "現行", kana: "", sort: "number" };
+    renderSearch();
+  });
+  app.querySelectorAll(".kana-btn").forEach((b) => b.addEventListener("click", () => { searchState.kana = b.dataset.kana; apply(); }));
+}
+
+/* ---------- 本文表示 ---------- */
+function renderBody(body, q) {
+  const lines = String(body || "").split("\n");
+  const toc = [];
+  let html = "";
+  let artIdx = 0;
+  for (const raw of lines) {
+    const line = raw.trim();
+    if (!line) continue;
+    const chapter = line.match(/^(第[〇零一二三四五六七八九十百]+章)\s*(.*)$/);
+    const article = line.match(/^(第[〇零一二三四五六七八九十百]+条(?:の[〇零一二三四五六七八九十百]+)?)\s*(.*)$/);
+    const heading = /^(前文|公布文|附則|目次)$/.test(line);
+    if (chapter) {
+      const id = "sec-" + toc.length;
+      toc.push({ id, label: line, chapter: true });
+      html += `<h2 id="${id}">${esc(line)}</h2>`;
+    } else if (heading) {
+      const id = "sec-" + toc.length;
+      toc.push({ id, label: line, chapter: true });
+      html += `<h2 id="${id}">${esc(line)}</h2>`;
+    } else if (article) {
+      const id = "art-" + (++artIdx);
+      toc.push({ id, label: article[1], chapter: false });
+      html += `<p class="article" id="${id}"><span class="article-label">${esc(article[1])}</span>${highlight(article[2], q)}</p>`;
+    } else if (/^[〇零一二三四五六七八九十]+、/.test(line) || /^\d+\s/.test(line) || /^[０-９]/.test(line)) {
+      html += `<p class="para">${highlight(line, q)}</p>`;
+    } else {
+      html += `<p>${highlight(line, q)}</p>`;
+    }
+  }
+  return { html, toc };
+}
+function renderDetail(id) {
+  const rule = publicRules().find((r) => r.id === id) || rules.find((r) => r.id === id);
+  if (!rule) {
+    app.innerHTML = `<div class="empty">規則が見つかりませんでした。<br><a href="#/">検索画面へ戻る</a></div>`;
+    return;
+  }
+  document.title = `${rule.title}｜AC-View 愛沢北斗例規集`;
+  const { html, toc } = renderBody(rule.body, searchState.q);
+  const sorted = filteredRules().length ? filteredRules() : publicRules();
+  const idx = sorted.findIndex((r) => r.id === id);
+  const prev = idx > 0 ? sorted[idx - 1] : null;
+  const next = idx >= 0 && idx < sorted.length - 1 ? sorted[idx + 1] : null;
+  app.innerHTML = `
+  <div class="toolbar">
+    <a class="btn secondary small" href="#/">← 検索結果へ</a>
+    <button class="btn secondary small" id="copy-link" type="button">この規則のリンクをコピー</button>
+    <button class="btn secondary small" id="print-btn" type="button">印刷</button>
+    ${prev ? `<a class="btn secondary small" href="#/rule/${encodeURIComponent(prev.id)}">前の規則：${esc(prev.title)}</a>` : ""}
+    ${next ? `<a class="btn secondary small" href="#/rule/${encodeURIComponent(next.id)}">次の規則：${esc(next.title)}</a>` : ""}
+  </div>
+  <section class="detail-head">
+    <div><span class="badge cat">${esc(rule.category)}</span> ${statusBadge(rule.status)} <span class="detail-number">${esc(rule.number || "")}</span></div>
+    <h1>${esc(rule.importance || "")} ${esc(rule.title)}</h1>
+    <table class="meta-table">
+      <tr><th>規則番号</th><td>${esc(rule.number || "―")}</td><th>種別／分野</th><td>${esc(rule.category)}／${esc(rule.field || "―")}</td></tr>
+      <tr><th>公布日</th><td>${fmtDate(rule.promulgated)}</td><th>施行日</th><td>${fmtDate(rule.enforced)}</td></tr>
+      ${rule.abolished ? `<tr><th>廃止日</th><td colspan="3">${fmtDate(rule.abolished)}</td></tr>` : ""}
+      ${rule.basis ? `<tr><th>根拠規定</th><td colspan="3">${esc(rule.basis)}</td></tr>` : ""}
+      ${rule.amendments ? `<tr><th>改正履歴</th><td colspan="3">${esc(rule.amendments).replace(/\n/g, "<br>")}</td></tr>` : ""}
+      <tr><th>最終更新</th><td colspan="3">${fmtDate(rule.updatedAt)}</td></tr>
+    </table>
+  </section>
+  <div class="detail-layout">
+    <aside class="toc"><h2>目次</h2>
+      ${toc.length ? `<ul>${toc.map((t) => `<li class="${t.chapter ? "chapter" : ""}"><a href="javascript:void(0)" data-target="${t.id}">${esc(t.label)}</a></li>`).join("")}</ul>` : "<p>目次はありません。</p>"}
+    </aside>
+    <article class="body-text">${html || "<p>本文は未登録です。</p>"}</article>
+  </div>`;
+  document.getElementById("print-btn").addEventListener("click", () => window.print());
+  document.getElementById("copy-link").addEventListener("click", async (e) => {
+    try { await navigator.clipboard.writeText(location.href); e.target.textContent = "コピーしました"; }
+    catch (_) { e.target.textContent = location.href; }
+  });
+  app.querySelectorAll("[data-target]").forEach((a) => a.addEventListener("click", () => {
+    const el = document.getElementById(a.dataset.target);
+    if (el) el.scrollIntoView({ behavior: "smooth", block: "start" });
+  }));
+}
+
+/* ---------- 管理者画面 ---------- */
+function adminToken() { return sessionStorage.getItem(TOKEN_KEY) || ""; }
+function modeNotice() {
+  if (API_URL) return `<div class="notice ok">GAS連携モードです。保存した規則は公開サイトに反映されます。管理者トークンはこのタブ内（sessionStorage）にのみ保持します。</div>`;
+  return `<div class="notice">ローカルモードです（config.js の apiUrl が未設定）。ここでの追加・編集は<b>このブラウザ内だけ</b>に保存され、公開サイトの訪問者には共有されません。公開運用する場合は README.md の手順で GAS を連携してください。バックアップとして JSON エクスポートもご利用ください。</div>`;
+}
+async function renderAdmin(message) {
+  if (!message && flashMessage) { message = flashMessage; flashMessage = ""; }
+  document.title = "管理者画面｜AC-View";
+  if (API_URL && !adminToken()) {
+    app.innerHTML = `
+    <section class="panel" style="max-width:520px;margin:0 auto">
+      <h2>管理者ログイン</h2>
+      ${message ? `<div class="notice error">${esc(message)}</div>` : ""}
+      <form id="login-form">
+        <div class="field"><label for="token">管理者トークン</label>
+          <input id="token" type="password" autocomplete="current-password" required>
+          <p class="hint">GAS のスクリプトプロパティ ADMIN_TOKEN に設定した値です。</p></div>
+        <div class="search-actions"><button class="btn" type="submit">ログイン</button>
+        <a class="btn secondary" href="#/">検索画面へ</a></div>
+      </form>
+    </section>`;
+    document.getElementById("login-form").addEventListener("submit", async (e) => {
+      e.preventDefault();
+      sessionStorage.setItem(TOKEN_KEY, document.getElementById("token").value.trim());
+      try { await loadRules(true); renderAdmin(); }
+      catch (err) { sessionStorage.removeItem(TOKEN_KEY); renderAdmin("ログインできませんでした：" + err.message); }
+    });
+    return;
+  }
+  if (API_URL) {
+    try { await loadRules(true); }
+    catch (e) {
+      if (String(e.message).includes("トークン")) { sessionStorage.removeItem(TOKEN_KEY); return renderAdmin("管理者トークンが正しくありません。再度ログインしてください。"); }
+    }
+  }
+  const list = [...rules].sort((a, b) => String(b.updatedAt || "").localeCompare(String(a.updatedAt || "")));
+  app.innerHTML = `
+  <section class="panel">
+    <h2>管理者画面 ― 規則の管理</h2>
+    ${modeNotice()}
+    ${message ? `<div class="notice ok">${esc(message)}</div>` : ""}
+    <div class="toolbar">
+      <a class="btn" href="#/admin/new">＋ 新しい規則を追加</a>
+      <button class="btn secondary" id="export-btn" type="button">JSONエクスポート（バックアップ）</button>
+      <label class="btn secondary" for="import-file" style="cursor:pointer">JSONインポート</label>
+      <input id="import-file" type="file" accept="application/json" hidden>
+      ${API_URL ? `<button class="btn secondary" id="logout-btn" type="button">ログアウト</button>` : `<button class="btn secondary" id="reset-btn" type="button">初期データ（自律憲章のみ）に戻す</button>`}
+    </div>
+    <p class="result-meta">登録 ${list.length} 件（下書き含む）</p>
+    <table class="admin-list">
+      <thead><tr><th>規則名</th><th>番号</th><th>状態</th><th>更新日</th><th>操作</th></tr></thead>
+      <tbody>
+      ${list.map((r) => `<tr>
+        <td><b>${esc(r.title)}</b><div class="rule-sub">${esc(r.category)}／${esc(r.field || "")}</div></td>
+        <td>${esc(r.number || "―")}</td>
+        <td>${statusBadge(r.status)}</td>
+        <td>${fmtDate(r.updatedAt)}</td>
+        <td style="white-space:nowrap">
+          <a class="btn secondary small" href="#/rule/${encodeURIComponent(r.id)}">表示</a>
+          <a class="btn secondary small" href="#/admin/edit/${encodeURIComponent(r.id)}">編集</a>
+          <button class="btn danger small" data-delete="${esc(r.id)}" type="button">削除</button>
+        </td></tr>`).join("")}
+      </tbody>
+    </table>
+  </section>`;
+  document.getElementById("export-btn").addEventListener("click", () => {
+    const blob = new Blob([JSON.stringify(rules, null, 2)], { type: "application/json" });
+    const a = document.createElement("a");
+    a.href = URL.createObjectURL(blob);
+    a.download = "ac-view-rules-" + new Date().toISOString().slice(0, 10) + ".json";
+    a.click();
+    URL.revokeObjectURL(a.href);
+  });
+  document.getElementById("import-file").addEventListener("change", async (e) => {
+    const file = e.target.files[0];
+    if (!file) return;
+    try {
+      const imported = JSON.parse(await file.text());
+      if (!Array.isArray(imported)) throw new Error("JSON配列ではありません");
+      if (!confirm(imported.length + " 件をインポートします。同じIDの規則は上書きされます。よろしいですか？")) return;
+      for (const r of imported) await saveRule(r, true);
+      await loadRules(true);
+      renderAdmin(imported.length + " 件をインポートしました。");
+    } catch (err) { alert("インポートに失敗しました：" + err.message); }
+  });
+  const logout = document.getElementById("logout-btn");
+  if (logout) logout.addEventListener("click", async () => {
+    sessionStorage.removeItem(TOKEN_KEY);
+    await loadRules(false);
+    location.hash = "#/";
+  });
+  const reset = document.getElementById("reset-btn");
+  if (reset) reset.addEventListener("click", () => {
+    if (!confirm("このブラウザ内のデータを初期状態（自律憲章のみ）に戻します。よろしいですか？")) return;
+    rules = seedRules(); saveLocal(); renderAdmin("初期データに戻しました。");
+  });
+  app.querySelectorAll("[data-delete]").forEach((b) => b.addEventListener("click", async () => {
+    const target = rules.find((r) => r.id === b.dataset.delete);
+    if (!confirm(`「${target ? target.title : ""}」を削除します。よろしいですか？\n（廃止として残す場合は、削除ではなく状態を「廃止」に変更してください）`)) return;
+    try {
+      if (API_URL) await apiPost({ action: "delete", token: adminToken(), id: b.dataset.delete });
+      rules = rules.filter((r) => r.id !== b.dataset.delete);
+      if (!API_URL) saveLocal();
+      renderAdmin("削除しました。");
+    } catch (err) { alert("削除に失敗しました：" + err.message); }
+  }));
+}
+
+async function saveRule(rule, skipReload) {
+  rule.updatedAt = new Date().toISOString().slice(0, 10);
+  if (API_URL) {
+    await apiPost({ action: "upsert", token: adminToken(), rule });
+  } else {
+    const i = rules.findIndex((r) => r.id === rule.id);
+    if (i >= 0) rules[i] = rule; else rules.push(rule);
+    saveLocal();
+  }
+  if (!skipReload) await loadRules(true);
+}
+
+function slugify(title, number) {
+  const base = (number || title || "rule").toLowerCase().replace(/[^a-z0-9]+/g, "-").replace(/^-+|-+$/g, "");
+  return (base || "rule") + "-" + Date.now().toString(36);
+}
+function renderForm(id) {
+  if (API_URL && !adminToken()) { renderAdmin(); return; }
+  const existing = id ? rules.find((r) => r.id === id) : null;
+  if (id && !existing) { app.innerHTML = `<div class="empty">編集対象が見つかりません。<a href="#/admin">管理者画面へ</a></div>`; return; }
+  const r = existing || { id: "", title: "", reading: "", category: "細則", field: "憲章・規則規律", number: "", promulgated: "", enforced: "", abolished: "", status: "現行", importance: "", basis: "", amendments: "", body: "" };
+  document.title = (existing ? "規則の編集" : "規則の追加") + "｜AC-View 管理者";
+  const opt = (list, val) => list.map((x) => `<option ${x === val ? "selected" : ""}>${x}</option>`).join("");
+  app.innerHTML = `
+  <section class="panel">
+    <h2>${existing ? "規則の編集" : "新しい規則の追加"}</h2>
+    ${modeNotice()}
+    <form id="rule-form">
+      <div class="form-grid">
+        <div class="field"><label for="f-title">規則名 *</label>
+          <input id="f-title" required value="${esc(r.title)}" placeholder="例：絶交に関する細則"></div>
+        <div class="field"><label for="f-reading">読み（ひらがな・五十音索引用）</label>
+          <input id="f-reading" value="${esc(r.reading)}" placeholder="例：ぜっこうにかんするさいそく"></div>
+        <div class="field"><label for="f-category">種別 *</label>
+          <select id="f-category">${opt(CATEGORIES, r.category)}</select></div>
+        <div class="field"><label for="f-field">分野</label>
+          <select id="f-field">${opt(FIELDS, r.field)}</select></div>
+        <div class="field"><label for="f-number">規則番号</label>
+          <input id="f-number" value="${esc(r.number)}" placeholder="例：令和八細十二 ／ 令和八布二">
+          <p class="hint">細則は「令和八細○○」、布令は「令和八布○○」の形式を想定しています。</p></div>
+        <div class="field"><label for="f-status">状態</label>
+          <select id="f-status">${opt(STATUSES, r.status)}</select>
+          <p class="hint">「下書き」は公開画面に表示されません。</p></div>
+        <div class="field"><label for="f-promulgated">公布日</label>
+          <input id="f-promulgated" type="date" value="${esc(r.promulgated)}"></div>
+        <div class="field"><label for="f-enforced">施行日</label>
+          <input id="f-enforced" type="date" value="${esc(r.enforced)}"></div>
+        <div class="field"><label for="f-abolished">廃止日（廃止の場合）</label>
+          <input id="f-abolished" type="date" value="${esc(r.abolished)}"></div>
+        <div class="field"><label for="f-importance">重要度記号</label>
+          <select id="f-importance">
+            <option value="" ${!r.importance ? "selected" : ""}>（なし）</option>
+            ${["◉", "●", "○"].map((x) => `<option ${r.importance === x ? "selected" : ""}>${x}</option>`).join("")}
+          </select><p class="hint">全集の凡例（◉重要／●／○）に対応します。</p></div>
+        <div class="field"><label for="f-id">ID（URL用・任意）</label>
+          <input id="f-id" value="${esc(r.id)}" ${existing ? "readonly" : ""} placeholder="例：reiwa8-sai12（空欄なら自動生成）" pattern="[a-z0-9][a-z0-9-]*">
+          <p class="hint">半角小文字・数字・ハイフンのみ。登録後は変更できません。</p></div>
+        <div class="field full"><label for="f-basis">根拠規定</label>
+          <input id="f-basis" value="${esc(r.basis)}" placeholder="例：自律憲章第十九条第二項"></div>
+        <div class="field full"><label for="f-amendments">改正履歴（1行に1件）</label>
+          <textarea id="f-amendments" rows="3" placeholder="例：令和八年○月○日 一部改正（令和八細○○）">${esc(r.amendments)}</textarea></div>
+        <div class="field full"><label for="f-body">本文 *</label>
+          <textarea id="f-body" rows="22" required placeholder="第一章 総則&#10;第一条 この細則は、…&#10;２ 前項の…&#10;&#10;第二条 …">${esc(r.body)}</textarea>
+          <p class="hint">書き方：「第○章 ○○」の行が見出し、「第○条 …」の行が条文として目次に載ります。項は「２ …」のように行頭に数字を置いてください。空行は段落の区切りになります。</p></div>
+      </div>
+      <div class="search-actions">
+        <button class="btn" type="submit">保存する</button>
+        <button class="btn secondary" type="button" id="preview-btn">プレビュー</button>
+        <a class="btn secondary" href="#/admin">キャンセル</a>
+      </div>
+      <div id="form-message" style="margin-top:14px"></div>
+    </form>
+    <div id="preview"></div>
+  </section>`;
+  const collect = () => ({
+    id: r.id || document.getElementById("f-id").value.trim() || slugify(document.getElementById("f-title").value, document.getElementById("f-number").value),
+    title: document.getElementById("f-title").value.trim(),
+    reading: document.getElementById("f-reading").value.trim(),
+    category: document.getElementById("f-category").value,
+    field: document.getElementById("f-field").value,
+    number: document.getElementById("f-number").value.trim(),
+    status: document.getElementById("f-status").value,
+    promulgated: document.getElementById("f-promulgated").value,
+    enforced: document.getElementById("f-enforced").value,
+    abolished: document.getElementById("f-abolished").value,
+    importance: document.getElementById("f-importance").value,
+    basis: document.getElementById("f-basis").value.trim(),
+    amendments: document.getElementById("f-amendments").value.trim(),
+    body: document.getElementById("f-body").value.trim()
+  });
+  document.getElementById("preview-btn").addEventListener("click", () => {
+    const rule = collect();
+    const { html } = renderBody(rule.body, "");
+    document.getElementById("preview").innerHTML = `<h3 style="color:var(--navy)">${esc(rule.title)}（プレビュー）</h3><article class="body-text">${html}</article>`;
+    document.getElementById("preview").scrollIntoView({ behavior: "smooth" });
+  });
+  document.getElementById("rule-form").addEventListener("submit", async (e) => {
+    e.preventDefault();
+    const rule = collect();
+    const dup = rules.find((x) => x.id !== rule.id && rule.number && x.number === rule.number);
+    if (dup && !confirm(`規則番号「${rule.number}」は「${dup.title}」でも使われています。このまま保存しますか？`)) return;
+    const msg = document.getElementById("form-message");
+    msg.innerHTML = `<div class="notice">保存しています…</div>`;
+    try {
+      await saveRule(rule);
+      flashMessage = `「${rule.title}」を保存しました。`;
+      if (location.hash === "#/admin") renderAdmin();
+      else location.hash = "#/admin";
+    } catch (err) {
+      msg.innerHTML = `<div class="notice error">保存に失敗しました：${esc(err.message)}</div>`;
+    }
+  });
+}
+
+/* ---------- init ---------- */
+(async function init() {
+  const note = document.getElementById("mode-note");
+  if (note) note.textContent = API_URL ? "" : "現在ローカルモードで表示しています（データはこのブラウザ内に保存されます）。";
+  try { await loadRules(false); }
+  catch (e) {
+    rules = seedRules();
+    app.innerHTML = `<div class="notice error">データの取得に失敗したため、初期データ（自律憲章）を表示します。${esc(e.message)}</div>`;
+  }
+  route();
+})();
