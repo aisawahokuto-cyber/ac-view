@@ -157,7 +157,7 @@ main{padding:0 24px 70px}
   .header-nav a{font-size:14px}
   .search-wrap{padding-top:30px}
   .mode-row{gap:16px}
-  .shortcut-btn{margin-left:0}
+  .shortcut-btn{margin-left:0;padding:8px 20px}
   .category-bar{gap:12px 18px;padding:12px 14px}
   .category-bar .bar-label{width:100%}
   .search-box input{height:50px;font-size:16px}
@@ -174,7 +174,7 @@ main{padding:0 24px 70px}
   .detail-band{padding:14px 0 10px}
   .detail-band h1{font-size:19px}
   .detail-layout{grid-template-columns:1fr}
-  .toc{position:static;max-height:240px;border-right:none;border:1px solid var(--line);border-radius:4px;padding:14px 16px;margin-top:16px}
+  .toc{position:static;max-height:240px;overflow-y:auto;-webkit-overflow-scrolling:touch;border-right:none;border:1px solid var(--line);border-radius:4px;padding:14px 16px;margin-top:16px}
   .body-col{padding:18px 0 0}
   .segment{margin-bottom:18px}
   .segment button{padding:6px 22px}
@@ -194,7 +194,9 @@ main{padding:0 24px 70px}
   .brand-sub{font-size:14.5px}
   .header-nav{gap:12px}
   .mode-row label{font-size:15px}
-  .category-bar label{font-size:15px}
+  .category-bar label{font-size:15px;padding:4px 2px}
+  .toc li{margin:6px 0}
+  .toc a{display:inline-block;padding:3px 0}
   .search-box button{padding:0 16px}
   .filter-col{grid-template-columns:1fr}
   .result-meta-line{gap:6px 10px}

@@ -171,9 +171,9 @@ function renderSearch() {
   const all = publicRules();
   const list = filteredRules();
   const charter = all.find((r) => r.id === "jiritsu-kensho");
-  const placeholder = s.mode === "name" ? "検索規則名を入力してください。"
-    : s.mode === "number" ? "規則番号を入力してください。（例：令和八細十二）"
-    : "キーワードを入力してください。（本文も検索します）";
+  const placeholder = s.mode === "name" ? "規則名を入力してください"
+    : s.mode === "number" ? "規則番号（例：令和八細十二）"
+    : "キーワード（本文も検索）";
   app.innerHTML = `
   <div class="search-wrap">
     <form id="search-form">
