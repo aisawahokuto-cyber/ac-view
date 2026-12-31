@@ -439,7 +439,7 @@ async function renderAdmin(message) {
     try {
       const imported = JSON.parse(await file.text());
       if (!Array.isArray(imported)) throw new Error("JSON配列ではありません");
-      if (!confirm(imported.length + " 件をインポートします。同じIDの規則は上書きされます。よろしいですか？")) return;
+      // 確認ダイアログは出さない（ファイル選択をもって実行。同じIDの規則は上書き）
       for (const r of imported) await saveRule(r, true);
       await loadRules(true);
       renderAdmin(imported.length + " 件をインポートしました。");
