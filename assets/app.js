@@ -352,7 +352,7 @@ function renderDetail(id, versionIdx) {
         kind === "same" ? `<p class="diff-same">${esc(line)}</p>`
         : kind === "add" ? `<p class="diff-add">${esc(line)}</p>`
         : `<p class="diff-del">${esc(line)}</p>`).join("");
-      compareHtml = `<p class="diff-note">直前の条文（${esc(older.note || "過去の条文")}）との比較です。<span class="diff-add-inline">追加・改正後</span>／<span class="diff-del-inline">削除・改正前</span></p><div class="body-text diff-body">${rows}</div>`;
+      compareHtml = `<p class="diff-note">直前の条文（${older.enforced ? fmtDate(older.enforced) + " 施行" : "過去の条文"}）との比較です。<span class="diff-add-inline">追加・改正後</span>／<span class="diff-del-inline">削除・改正前</span></p><div class="body-text diff-body">${rows}</div>`;
     }
   }
   let citeHtml = "";
@@ -365,9 +365,9 @@ function renderDetail(id, versionIdx) {
       : `<p>この規則を引用している規則はありません。</p>`;
   }
   const historyItems = [
-    `<a class="history-item ${!isPast ? "current" : ""}" href="#/rule/${encodeURIComponent(rule.id)}">▤ ${fmtDate(rule.enforced)} 施行<div class="sub">（${esc(rule.number || rule.title)}）${!isPast ? "★現行施行" : ""}</div></a>`,
+    `<a class="history-item ${!isPast ? "current" : ""}" href="#/rule/${encodeURIComponent(rule.id)}">▤ ${fmtDate(rule.enforced)} 施行${!isPast ? `<div class="sub">★現行施行</div>` : ""}</a>`,
     ...versions.map((v, i) => ({ v, i })).reverse().map(({ v, i }) =>
-      `<a class="history-item ${isPast && versionIdx === i ? "current" : ""}" href="#/rule/${encodeURIComponent(rule.id)}/v/${i}">▤ ${v.enforced ? fmtDate(v.enforced) + " 施行" : esc(v.note || "過去の条文")}<div class="sub">${v.enforced ? esc(v.note || "") : "過去の条文"}</div></a>`)
+      `<a class="history-item ${isPast && versionIdx === i ? "current" : ""}" href="#/rule/${encodeURIComponent(rule.id)}/v/${i}">▤ ${v.enforced ? fmtDate(v.enforced) + " 施行" : "過去の条文"}</a>`)
   ].join("");
   app.innerHTML = `
   <section class="detail-band">
@@ -404,7 +404,7 @@ function renderDetail(id, versionIdx) {
         <button type="button" data-tab="compare" class="${detailTab === "compare" ? "active" : ""}">条文比較</button>
         <button type="button" data-tab="cite" class="${detailTab === "cite" ? "active" : ""}">引用元</button>
       </div>
-      ${isPast ? `<div class="notice">過去の条文を表示しています（${esc(versions[versionIdx].note || "")}${versions[versionIdx].enforced ? "／" + fmtDate(versions[versionIdx].enforced) + " 施行" : ""}）。現行の条文は左の「規則改正履歴」から選べます。</div>` : ""}
+      ${isPast ? `<div class="notice">${versions[versionIdx].enforced ? fmtDate(versions[versionIdx].enforced) + " 施行" : "過去"}の条文を表示しています。現行の条文は左の「規則改正履歴」から選べます。</div>` : ""}
       ${detailTab === "body" ? `<article class="body-text">${html || "<p>本文は未登録です。</p>"}</article>`
         : detailTab === "compare" ? compareHtml : citeHtml}
       <div class="detail-bottombar">
