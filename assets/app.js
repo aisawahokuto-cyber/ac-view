@@ -6,7 +6,7 @@ const CFG = window.AC_VIEW_CONFIG || {};
 const API_URL = (CFG.apiUrl || "").trim().replace(/\/$/, "");
 const LS_KEY = "acview.rules.v1";
 const TOKEN_KEY = "acview.adminToken";
-const CATEGORIES = ["憲章", "細則", "布令", "達報", "総則", "その他"]; // 通則は細則に含む
+const CATEGORIES = ["憲章", "細則", "布令", "旧私用規則", "その他"]; // 通則・達報は細則に含む。総則は旧私用規則として扱う
 const FIELDS = ["憲章・規則規律", "交友・社会関係", "財政", "デジタル社会規範", "諸法", "その他"];
 const STATUSES = ["現行", "未施行", "廃止", "下書き"];
 const KANA_ROWS = ["あ", "か", "さ", "た", "な", "は", "ま", "や", "ら", "わ"];
@@ -105,7 +105,7 @@ async function apiPost(payload) {
   return data;
 }
 async function loadRules(admin) {
-  if (!API_URL) { rules = loadLocal().map((r) => (r.category === "通則" ? { ...r, category: "細則" } : r)); loaded = true; return; }
+  if (!API_URL) { rules = loadLocal().map((r) => ({ ...r, category: normalizeCategory(r.category) })); loaded = true; return; }
   const token = sessionStorage.getItem(TOKEN_KEY) || "";
   if (admin && token) {
     const data = await apiPost({ action: "adminList", token });
@@ -118,8 +118,18 @@ async function loadRules(admin) {
       rules = seedRules();
     }
   }
-  rules = rules.map((r) => (r.category === "通則" ? { ...r, category: "細則" } : r));
+  rules = rules.map((r) => ({ ...r, category: normalizeCategory(r.category) }));
   loaded = true;
+}
+function normalizeCategory(c) {
+  if (c === "通則" || c === "達報") return "細則";
+  if (c === "総則") return "旧私用規則";
+  return c;
+}
+function ruleVersions(rule) {
+  let v = rule.versions;
+  if (typeof v === "string") { try { v = JSON.parse(v); } catch (e) { v = []; } }
+  return Array.isArray(v) ? v.filter((x) => x && x.body) : [];
 }
 function publicRules() { return rules.filter((r) => r.status !== "下書き"); }
 
@@ -128,7 +138,10 @@ function route() {
   const hash = location.hash || "#/";
   const parts = hash.replace(/^#\//, "").split("/");
   window.scrollTo(0, 0);
-  if (parts[0] === "rule" && parts[1]) return renderDetail(decodeURIComponent(parts[1]));
+  if (parts[0] === "rule" && parts[1]) {
+    const vIdx = parts[2] === "v" && parts[3] !== undefined ? parseInt(parts[3], 10) : -1;
+    return renderDetail(decodeURIComponent(parts[1]), Number.isNaN(vIdx) ? -1 : vIdx);
+  }
   if (parts[0] === "admin") {
     if (parts[1] === "new") return renderForm(null);
     if (parts[1] === "edit" && parts[2]) return renderForm(decodeURIComponent(parts[2]));
@@ -292,19 +305,70 @@ function renderBody(body, q) {
   }
   return { html, toc };
 }
-function renderDetail(id) {
+let detailTab = "body";
+function diffLines(oldBody, newBody) {
+  const a = String(oldBody || "").split("\n").filter((l) => l.trim());
+  const b = String(newBody || "").split("\n").filter((l) => l.trim());
+  const m = a.length, n = b.length;
+  const dp = Array.from({ length: m + 1 }, () => new Array(n + 1).fill(0));
+  for (let i = m - 1; i >= 0; i--) for (let j = n - 1; j >= 0; j--)
+    dp[i][j] = a[i] === b[j] ? dp[i + 1][j + 1] + 1 : Math.max(dp[i + 1][j], dp[i][j + 1]);
+  const out = [];
+  let i = 0, j = 0;
+  while (i < m && j < n) {
+    if (a[i] === b[j]) { out.push(["same", a[i]]); i++; j++; }
+    else if (dp[i + 1][j] >= dp[i][j + 1]) { out.push(["del", a[i]]); i++; }
+    else { out.push(["add", b[j]]); j++; }
+  }
+  while (i < m) out.push(["del", a[i++]]);
+  while (j < n) out.push(["add", b[j++]]);
+  return out;
+}
+function renderDetail(id, versionIdx) {
   const rule = publicRules().find((r) => r.id === id) || rules.find((r) => r.id === id);
   if (!rule) {
     app.innerHTML = `<div class="empty" style="margin-top:40px">規則が見つかりませんでした。<br><a href="#/">検索画面へ戻る</a></div>`;
     return;
   }
   document.title = `${rule.title}｜AC-View 愛沢北斗例規集`;
-  const { html, toc } = renderBody(rule.body, searchState.mode === "keyword" ? searchState.q : "");
+  const versions = ruleVersions(rule);
+  const isPast = versionIdx >= 0 && versionIdx < versions.length;
+  const shownBody = isPast ? versions[versionIdx].body : rule.body;
+  const { html, toc } = renderBody(shownBody, searchState.mode === "keyword" ? searchState.q : "");
   const sorted = filteredRules().length ? filteredRules() : publicRules();
   const idx = sorted.findIndex((r) => r.id === id);
   const prev = idx > 0 ? sorted[idx - 1] : null;
   const next = idx >= 0 && idx < sorted.length - 1 ? sorted[idx + 1] : null;
   const amendments = String(rule.amendments || "").split("\n").map((x) => x.trim()).filter(Boolean);
+  // 条文比較: 表示中の版と、その直前の版（現行表示時は直近の過去版）
+  let compareHtml = "";
+  if (detailTab === "compare") {
+    const newerBody = shownBody;
+    const older = isPast ? (versionIdx > 0 ? versions[versionIdx - 1] : null)
+      : (versions.length ? versions[versions.length - 1] : null);
+    if (!older) compareHtml = `<p>比較できる過去の条文がありません。</p>`;
+    else {
+      const rows = diffLines(older.body, newerBody).map(([kind, line]) =>
+        kind === "same" ? `<p class="diff-same">${esc(line)}</p>`
+        : kind === "add" ? `<p class="diff-add">${esc(line)}</p>`
+        : `<p class="diff-del">${esc(line)}</p>`).join("");
+      compareHtml = `<p class="diff-note">直前の条文（${esc(older.note || "過去の条文")}）との比較です。<span class="diff-add-inline">追加・改正後</span>／<span class="diff-del-inline">削除・改正前</span></p><div class="body-text diff-body">${rows}</div>`;
+    }
+  }
+  let citeHtml = "";
+  if (detailTab === "cite") {
+    const citing = publicRules().filter((r) => r.id !== rule.id &&
+      (String(r.basis || "").includes(rule.title) || String(r.body || "").includes(rule.title) ||
+       (rule.number && String(r.basis || "").includes(rule.number))));
+    citeHtml = citing.length
+      ? `<ul class="result-list">${citing.map((r) => `<li class="result-item"><a class="rule-title" href="#/rule/${encodeURIComponent(r.id)}">${esc(r.importance || "")} ${esc(r.title)}${r.number ? `（${esc(r.number)}）` : ""}</a></li>`).join("")}</ul>`
+      : `<p>この規則を引用している規則はありません。</p>`;
+  }
+  const historyItems = [
+    `<a class="history-item ${!isPast ? "current" : ""}" href="#/rule/${encodeURIComponent(rule.id)}">▤ ${fmtDate(rule.enforced)} 施行<div class="sub">（${esc(rule.number || rule.title)}）${!isPast ? "★現行施行" : ""}</div></a>`,
+    ...versions.map((v, i) => ({ v, i })).reverse().map(({ v, i }) =>
+      `<a class="history-item ${isPast && versionIdx === i ? "current" : ""}" href="#/rule/${encodeURIComponent(rule.id)}/v/${i}">▤ ${v.enforced ? fmtDate(v.enforced) + " 施行" : esc(v.note || "過去の条文")}<div class="sub">${v.enforced ? esc(v.note || "") : "過去の条文"}</div></a>`)
+  ].join("");
   app.innerHTML = `
   <section class="detail-band">
     <div class="detail-band-top">
@@ -312,6 +376,7 @@ function renderDetail(id) {
       <h1>${esc(rule.importance || "")} ${esc(rule.title)}${rule.number ? `（${esc(rule.number)}）` : ""}</h1>
       <span class="badge cat">${esc(rule.category)}</span>
       ${statusBadge(rule.status)}
+      ${versions.length ? `<span class="badge">過去の条文あり</span>` : ""}
     </div>
     <details>
       <summary>規則詳細</summary>
@@ -327,15 +392,21 @@ function renderDetail(id) {
   </section>
   <div class="detail-layout">
     <aside class="toc">
-      <h2 id="history-head">改正履歴</h2>
-      <div class="history-item current">▤ ${fmtDate(rule.enforced)} 施行<div class="sub">（${esc(rule.number || rule.title)}）★現在施行中</div></div>
-      ${amendments.map((a) => `<div class="history-item">${esc(a)}</div>`).join("")}
+      <h2>規則改正履歴</h2>
+      ${historyItems}
+      ${amendments.length && !versions.length ? amendments.map((a) => `<div class="history-item">${esc(a)}</div>`).join("") : ""}
       <h2>目次</h2>
       ${toc.length ? `<ul>${toc.map((t) => `<li class="${t.chapter ? "chapter" : "article"}"><a href="javascript:void(0)" data-target="${t.id}">${esc(t.label)}</a></li>`).join("")}</ul>` : "<p>目次はありません。</p>"}
     </aside>
     <div class="body-col">
-      <div class="segment"><button type="button" class="active">条文</button><button type="button" id="seg-history">改正履歴</button></div>
-      <article class="body-text">${html || "<p>本文は未登録です。</p>"}</article>
+      <div class="segment">
+        <button type="button" data-tab="body" class="${detailTab === "body" ? "active" : ""}">条文</button>
+        <button type="button" data-tab="compare" class="${detailTab === "compare" ? "active" : ""}">条文比較</button>
+        <button type="button" data-tab="cite" class="${detailTab === "cite" ? "active" : ""}">引用元</button>
+      </div>
+      ${isPast ? `<div class="notice">過去の条文を表示しています（${esc(versions[versionIdx].note || "")}${versions[versionIdx].enforced ? "／" + fmtDate(versions[versionIdx].enforced) + " 施行" : ""}）。現行の条文は左の「規則改正履歴」から選べます。</div>` : ""}
+      ${detailTab === "body" ? `<article class="body-text">${html || "<p>本文は未登録です。</p>"}</article>`
+        : detailTab === "compare" ? compareHtml : citeHtml}
       <div class="detail-bottombar">
         <a class="spacer" href="#/">← 検索結果へ</a>
         ${prev ? `<a href="#/rule/${encodeURIComponent(prev.id)}">前の規則：${esc(prev.title)}</a>` : ""}
@@ -346,10 +417,10 @@ function renderDetail(id) {
     </div>
   </div>`;
   document.getElementById("print-btn").addEventListener("click", () => window.print());
-  document.getElementById("seg-history").addEventListener("click", () => {
-    const el = document.getElementById("history-head");
-    if (el) el.scrollIntoView({ behavior: "smooth", block: "start" });
-  });
+  app.querySelectorAll("[data-tab]").forEach((b) => b.addEventListener("click", () => {
+    detailTab = b.dataset.tab;
+    renderDetail(id, versionIdx);
+  }));
   document.getElementById("copy-link").addEventListener("click", async (e) => {
     try { await navigator.clipboard.writeText(location.href); e.target.textContent = "コピーしました"; }
     catch (_) { e.target.textContent = location.href; }
@@ -475,7 +546,7 @@ async function renderAdmin(message) {
 }
 
 async function saveRule(rule, skipReload) {
-  if (rule.category === "通則") rule.category = "細則";
+  rule.category = normalizeCategory(rule.category);
   rule.updatedAt = new Date().toISOString().slice(0, 10);
   if (API_URL) {
     await apiPost({ action: "upsert", token: adminToken(), rule });
@@ -536,6 +607,9 @@ function renderForm(id) {
           <input id="f-basis" value="${esc(r.basis)}" placeholder="例：自律憲章第十九条第二項"></div>
         <div class="field full"><label for="f-amendments">改正履歴（1行に1件）</label>
           <textarea id="f-amendments" rows="3" placeholder="例：令和八年○月○日 一部改正（令和八細○○）">${esc(r.amendments)}</textarea></div>
+        <div class="field full"><label for="f-versions">過去の条文（歴代条文・JSON）</label>
+          <textarea id="f-versions" rows="4" placeholder='[{"enforced":"2026-01-20","note":"制定時","body":"第一条 …"}]'>${esc(JSON.stringify(ruleVersions(r), null, 1))}</textarea>
+          <p class="hint">施行日（enforced）・注記（note）・本文（body）の配列です。本文を変更して保存すると、変更前の条文が自動でここに追加されます。</p></div>
         <div class="field full"><label for="f-body">本文 *</label>
           <textarea id="f-body" rows="22" required placeholder="第一章 総則&#10;第一条 この細則は、…&#10;２ 前項の…&#10;&#10;第二条 …">${esc(r.body)}</textarea>
           <p class="hint">書き方：「第○章 ○○」の行が見出し、「第○条 …」の行が条文として目次に載ります。項は「２ …」のように行頭に数字を置いてください。空行は段落の区切りになります。</p></div>
@@ -563,7 +637,8 @@ function renderForm(id) {
     importance: document.getElementById("f-importance").value,
     basis: document.getElementById("f-basis").value.trim(),
     amendments: document.getElementById("f-amendments").value.trim(),
-    body: document.getElementById("f-body").value.trim()
+    body: document.getElementById("f-body").value.trim(),
+    versions: (() => { try { const v = JSON.parse(document.getElementById("f-versions").value || "[]"); return Array.isArray(v) ? v : []; } catch (e) { return ruleVersions(r); } })()
   });
   document.getElementById("preview-btn").addEventListener("click", () => {
     const rule = collect();
@@ -576,6 +651,10 @@ function renderForm(id) {
     const rule = collect();
     const dup = rules.find((x) => x.id !== rule.id && rule.number && x.number === rule.number);
     if (dup && !confirm(`規則番号「${rule.number}」は「${dup.title}」でも使われています。このまま保存しますか？`)) return;
+    if (existing && existing.body && existing.body !== rule.body &&
+        !rule.versions.some((v) => v.body === existing.body)) {
+      rule.versions = [...rule.versions, { enforced: existing.enforced || "", note: "改正前（" + (existing.updatedAt || "") + " 時点）", body: existing.body }];
+    }
     const msg = document.getElementById("form-message");
     msg.innerHTML = `<div class="notice">保存しています…</div>`;
     try {

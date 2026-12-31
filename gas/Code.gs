@@ -20,7 +20,7 @@
 var SHEET_NAME = 'rules';
 var HEADERS = ['id', 'title', 'reading', 'category', 'field', 'number',
   'promulgated', 'enforced', 'abolished', 'status', 'importance',
-  'basis', 'amendments', 'body', 'updatedAt'];
+  'basis', 'amendments', 'body', 'updatedAt', 'versions'];
 var MAX_BODY_CHARS = 45000;
 
 function setup() {
@@ -49,6 +49,12 @@ function getSheet_(ss) {
   if (sheet.getLastRow() === 0) {
     sheet.getRange(1, 1, 1, HEADERS.length).setValues([HEADERS]);
     sheet.setFrozenRows(1);
+  } else {
+    // 既存シートに不足列（versions 等）があれば見出しを補う
+    var current = sheet.getRange(1, 1, 1, Math.max(sheet.getLastColumn(), HEADERS.length)).getValues()[0];
+    HEADERS.forEach(function (h, i) {
+      if (current[i] !== h) sheet.getRange(1, i + 1).setValue(h);
+    });
   }
   return sheet;
 }
@@ -67,6 +73,8 @@ function readAll_() {
         if (v instanceof Date) v = Utilities.formatDate(v, 'Asia/Tokyo', 'yyyy-MM-dd');
         rule[h] = v == null ? '' : String(v);
       });
+      try { rule.versions = rule.versions ? JSON.parse(rule.versions) : []; }
+      catch (e) { rule.versions = []; }
       return rule;
     });
 }
@@ -137,6 +145,10 @@ function upsert_(rule) {
 
   var sheet = getSheet_();
   var last = sheet.getLastRow();
+  if (Array.isArray(rule.versions)) rule.versions = JSON.stringify(rule.versions);
+  if (String(rule.versions || '').length > MAX_BODY_CHARS) {
+    throw new Error('過去の条文（歴代条文）が長すぎます（上限 ' + MAX_BODY_CHARS + ' 文字）。');
+  }
   var rowValues = HEADERS.map(function (h) { return rule[h] == null ? '' : String(rule[h]); });
 
   if (last >= 2) {
