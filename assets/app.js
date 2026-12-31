@@ -27,8 +27,8 @@ function fmtDate(iso) {
   const y = +m[1], mo = +m[2], d = +m[3];
   // 令和: 2019-05-01 以降（2019年=令和元年）
   let era = "";
-  if (y >= 2019) era = `（令和${y - 2018 === 1 ? "元" : y - 2018}年${mo}月${d}日）`;
-  return `${y}年${mo}月${d}日${era}`;
+  if (y >= 2019) era = `令和${y - 2018 === 1 ? "元" : y - 2018}年${mo}月${d}日`;
+  return era || `${y}年${mo}月${d}日`;
 }
 function kanaRow(reading) {
   const first = String(reading || "").trim().charAt(0);
