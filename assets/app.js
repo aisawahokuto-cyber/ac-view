@@ -211,7 +211,7 @@ function renderSearch() {
     : "キーワード（本文も検索）";
   app.innerHTML = `
   <div class="search-wrap">
-    <form id="search-form">${loaded ? "" : `<p class="loading-note">読み込み中…</p>`}
+    <form id="search-form">
       <div class="status-select-row">
         <select id="status" aria-label="表示する規則の状態">
           <option value="現行" ${s.group === "現行" ? "selected" : ""}>現行規則</option>
