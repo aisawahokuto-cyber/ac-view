@@ -56,6 +56,16 @@ function numberSortKey(rule) {
   const y = yearM ? kanjiToNum(yearM[1]) : 9999;
   return [catOrder < 0 ? 99 : catOrder, y, n, rule.title || ""];
 }
+function formalNumber(r) {
+  const n = String(r.number || "");
+  let m = n.match(/^令和([〇零一二三四五六七八九十百]+)細([〇零一二三四五六七八九十百]+)$/);
+  if (m) return `令和${m[1]}年細則第${m[2]}号`;
+  m = n.match(/^令和([〇零一二三四五六七八九十百]+)布([〇零一二三四五六七八九十百]+)$/);
+  if (m) return `令和${m[1]}年布令第${m[2]}号`;
+  m = n.match(/^令和([〇零一二三四五六七八九十百]+)・([〇零一二三四五六七八九十百]+)・([〇零一二三四五六七八九十百]+)$/);
+  if (m) return `令和${m[1]}年${m[2]}月${m[3]}日`;
+  return n;
+}
 function statusBadge(status) {
   const cls = status === "現行" ? "current" : status === "廃止" ? "abolished" : status === "未施行" ? "pending" : "draft";
   return `<span class="badge ${cls}">${esc(status || "現行")}</span>`;
@@ -239,7 +249,7 @@ function renderSearch() {
         ${list.length ? `<ul class="result-list">
         ${list.map((r) => `
           <li class="result-item">
-            <a class="rule-title" href="#/rule/${encodeURIComponent(r.id)}">${highlight(r.title, s.q)}${r.number ? `（${esc(r.number)}）` : ""}</a>
+            <a class="rule-title" href="#/rule/${encodeURIComponent(r.id)}">${highlight(r.title, s.q)}${r.number ? `（${esc(formalNumber(r))}）` : ""}</a>
             <div class="result-meta-line">
               <span class="badge cat">${esc(r.category)}</span>${statusBadge(r.status)}
               <span>公布日 ${fmtDate(r.promulgated)}</span>
@@ -362,7 +372,7 @@ function renderDetail(id, versionIdx) {
       (String(r.basis || "").includes(rule.title) || String(r.body || "").includes(rule.title) ||
        (rule.number && String(r.basis || "").includes(rule.number))));
     citeHtml = citing.length
-      ? `<ul class="result-list">${citing.map((r) => `<li class="result-item"><a class="rule-title" href="#/rule/${encodeURIComponent(r.id)}">${esc(r.title)}${r.number ? `（${esc(r.number)}）` : ""}</a></li>`).join("")}</ul>`
+      ? `<ul class="result-list">${citing.map((r) => `<li class="result-item"><a class="rule-title" href="#/rule/${encodeURIComponent(r.id)}">${esc(r.title)}${r.number ? `（${esc(formalNumber(r))}）` : ""}</a></li>`).join("")}</ul>`
       : `<p>この規則を引用している規則はありません。</p>`;
   }
   const historyItems = [
@@ -374,7 +384,7 @@ function renderDetail(id, versionIdx) {
   <section class="detail-band">
     <div class="detail-band-top">
       <span class="doc-icon" aria-hidden="true">▤</span>
-      <h1>${esc(rule.title)}${rule.number ? `（${esc(rule.number)}）` : ""}</h1>
+      <h1>${esc(rule.title)}${rule.number ? `（${esc(formalNumber(rule))}）` : ""}</h1>
       <span class="badge cat">${esc(rule.category)}</span>
       ${statusBadge(rule.status)}
       ${versions.length ? `<span class="badge">過去の条文あり</span>` : ""}
