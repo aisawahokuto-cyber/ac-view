@@ -550,7 +550,7 @@ function renderDetail(id, versionIdx) {
           <option value="cite" ${detailTab === "cite" ? "selected" : ""}>引用元</option>
         </select>
       </div>
-      <div id="toc-panel" hidden>${toc.length ? `<ul>${toc.map((t) => `<li class="${t.chapter ? "chapter" : "article"}"><a href="javascript:void(0)" data-target="${t.id}">${esc(t.label)}</a></li>`).join("")}</ul>` : "<p>目次はありません。</p>"}</div>
+      <div id="toc-panel" hidden><div class="history-head">目次</div>${toc.length ? `<ul>${toc.map((t) => `<li class="${t.chapter ? "chapter" : "article"}"><a href="javascript:void(0)" data-target="${t.id}">${esc(t.label)}</a></li>`).join("")}</ul>` : "<p>目次はありません。</p>"}<button type="button" id="toc-close">完了</button></div>
       <div class="segment">
         <button type="button" data-tab="body" class="${detailTab === "body" ? "active" : ""}">条文</button>
         <button type="button" data-tab="compare" class="${detailTab === "compare" ? "active" : ""}" ${versions.length ? "" : "disabled"}>条文比較</button>
@@ -572,6 +572,8 @@ function renderDetail(id, versionIdx) {
   if (tocBtn) tocBtn.addEventListener("click", () => {
     const d = document.getElementById("toc-panel");
     if (d) d.hidden = !d.hidden;
+    const tc = document.getElementById("toc-close");
+    if (tc) tc.addEventListener("click", () => { d.hidden = true; });
   });
   const tabSelect = document.getElementById("tab-select");
   if (tabSelect) tabSelect.addEventListener("change", () => { detailTab = tabSelect.value; renderDetail(id, versionIdx); });

@@ -307,3 +307,12 @@ a.history-item:hover{background:var(--bar)}
 .version-date{font-size:16px}
 
 .version-sub{font-size:13px;color:#555}
+
+@media (max-width:760px){
+  .mobile-bar button,.mobile-bar select{padding:8px 12px}
+  #toc-panel{position:fixed;inset:0;background:#fff;z-index:60;overflow:auto;margin:0;border:none;border-radius:0;max-height:none;padding:0 0 90px}
+  #toc-panel ul{padding:8px 16px}
+  #toc-panel li{border-bottom:none;padding:10px 0;font-size:16px}
+  #toc-panel li.article{margin-left:2em}
+  #toc-close{position:fixed;bottom:18px;left:50%;transform:translateX(-50%);padding:10px 44px;background:#fff;border:1px solid #999;border-radius:8px;font-size:16px}
+}
