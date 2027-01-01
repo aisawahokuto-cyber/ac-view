@@ -63,8 +63,8 @@ function amendmentLabel(text) {
   const m = String(text || "").match(/^令和([〇零一二三四五六七八九十百]+)(細|布)([〇零一二三四五六七八九十百]+)（(.+)）(?:による改正|による改題)?$/);
   if (m) return `${m[4]}（令和${m[1]}年${m[2] === "細" ? "細則" : "布令"}第${m[3]}号）`;
   const m2 = String(text || "").match(/^令和([〇零一二三四五六七八九十百]+)(細|布)([〇零一二三四五六七八九十百]+)(?:による改正|による改題)?$/);
-  if (m2) return `令和${m2[1]}年${m2[2] === "細" ? "細則" : "布令"}第${m2[3]}号による改正`;
-  return text;
+  if (m2) return `（令和${m2[1]}年${m2[2] === "細" ? "細則" : "布令"}第${m2[3]}号）`;
+  return String(text).replace(/による改正$/, "").replace(/による改題$/, "");
 }
 function formalNumber(r) {
   const n = String(r.number || "");
