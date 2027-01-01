@@ -229,3 +229,18 @@ a.history-item:hover{background:var(--bar)}
 .check-row{display:flex;align-items:center;gap:6px;padding:4px 0;font-size:14px;cursor:pointer}
 .segment button:disabled{color:#9aa3ad;cursor:default;background:#f4f6f8}
 .badge.abolished{background:#555;color:#fff;border-color:#555}
+
+.cmp-wrap{overflow-x:auto}
+.cmp-table{width:100%;border-collapse:collapse;font-family:"Hiragino Mincho ProN","Yu Mincho",serif;font-size:15px;line-height:1.55}
+.cmp-table th{width:50%;text-align:center;font-size:17px;padding:8px;border:1px solid #ccc;background:#fff}
+.cmp-date{font-size:13px;font-weight:normal}
+.cmp-table td{width:50%;vertical-align:top;padding:6px 10px;border:1px solid #ccc}
+.cmp-band{background:#eef0f2;font-size:13px;text-align:center}
+.cmp-same{background:#f4f5f6;color:#333}
+.cmp-change{background:#fff}
+.cmp-empty{background:#f4f5f6}
+.cmp-table mark{background:#fff176;font-weight:bold;font-style:italic;padding:0 1px}
+.cmp-bar{position:sticky;bottom:0;display:flex;gap:16px;align-items:center;background:#fff;border-top:1px solid #ccc;padding:8px 4px;margin-top:12px}
+.cmp-bar button{background:none;border:none;color:#0b57a4;font-size:14px;cursor:pointer;padding:6px 2px}
+.cmp-bar .spacer{flex:1}
+@media (max-width:760px){.cmp-table{font-size:13px}.cmp-table td{padding:5px 6px}}

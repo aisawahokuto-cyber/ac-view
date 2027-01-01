@@ -336,6 +336,83 @@ function diffLines(oldBody, newBody) {
   while (j < n) out.push(["add", b[j++]]);
   return out;
 }
+
+function charDiff(oldLine, newLine) {
+  const a = [...oldLine], b = [...newLine];
+  const m = a.length, n = b.length;
+  if (m * n > 400000) return [esc(oldLine), esc(newLine)];
+  const dp = Array.from({ length: m + 1 }, () => new Array(n + 1).fill(0));
+  for (let i = m - 1; i >= 0; i--) for (let j = n - 1; j >= 0; j--)
+    dp[i][j] = a[i] === b[j] ? dp[i + 1][j + 1] + 1 : Math.max(dp[i + 1][j], dp[i][j + 1]);
+  let oh = "", nh = "", i = 0, j = 0, ob = "", nb = "";
+  const flush = () => {
+    if (ob) oh += `<mark>${esc(ob)}</mark>`;
+    if (nb) nh += `<mark>${esc(nb)}</mark>`;
+    ob = ""; nb = "";
+  };
+  while (i < m && j < n) {
+    if (a[i] === b[j]) { flush(); oh += esc(a[i]); nh += esc(b[j]); i++; j++; }
+    else if (dp[i + 1][j] >= dp[i][j + 1]) ob += a[i++];
+    else nb += b[j++];
+  }
+  while (i < m) ob += a[i++];
+  while (j < n) nb += b[j++];
+  flush();
+  return [oh, nh];
+}
+function compareTable(rule, older, newerBody, newerDate) {
+  const diff = diffLines(older.body, newerBody);
+  // 連続する削除・追加を対応付けて行にする
+  const rows = [];
+  for (let k = 0; k < diff.length;) {
+    if (diff[k][0] === "same") { rows.push({ kind: "same", old: diff[k][1], neu: diff[k][1] }); k++; continue; }
+    const dels = [], adds = [];
+    while (k < diff.length && diff[k][0] !== "same") {
+      (diff[k][0] === "del" ? dels : adds).push(diff[k][1]); k++;
+    }
+    const len = Math.max(dels.length, adds.length);
+    for (let t = 0; t < len; t++) rows.push({ kind: "change", old: dels[t] || null, neu: adds[t] || null });
+  }
+  // 条・章ごとにまとめ、差分のあるまとまりだけ出す
+  const isHead = (l) => l && /^(第[〇零一二三四五六七八九十百]+章|第[〇零一二三四五六七八九十百]+条(?:の[〇零一二三四五六七八九十百]+)?|前文|公布文|附則)/.test(l);
+  const groups = [];
+  let cur = null;
+  for (const r of rows) {
+    if (isHead(r.neu) || isHead(r.old) || !cur) { cur = []; groups.push(cur); }
+    cur.push(r);
+  }
+  const shown = groups.filter((g) => g.some((r) => r.kind === "change"));
+  const cell = (r, side) => {
+    const line = side === "new" ? r.neu : r.old;
+    if (r.kind === "same") return `<td class="cmp-same">${esc(line)}</td>`;
+    if (line === null) return `<td class="cmp-empty"></td>`;
+    if (r.old !== null && r.neu !== null) {
+      const [oh, nh] = charDiff(r.old, r.neu);
+      return `<td class="cmp-change">${side === "new" ? nh : oh}</td>`;
+    }
+    return `<td class="cmp-change"><mark>${esc(line)}</mark></td>`;
+  };
+  const band = `${esc(formalNumber(rule))}／${esc(rule.title)}`;
+  return `
+  <div class="cmp-wrap">
+    <table class="cmp-table">
+      <thead>
+        <tr><th>新<div class="cmp-date">（${newerDate ? fmtDate(newerDate) + " 施行" : "表示中の条文"}）</div></th>
+            <th>旧<div class="cmp-date">（${older.enforced ? fmtDate(older.enforced) + " 施行" : "過去の条文"}）</div></th></tr>
+        <tr><td class="cmp-band">${band}</td><td class="cmp-band">${band}</td></tr>
+      </thead>
+      <tbody>
+      ${shown.length ? shown.map((g) => g.map((r) => `<tr>${cell(r, "new")}${cell(r, "old")}</tr>`).join("")).join("") : `<tr><td class="cmp-same" colspan="2">差分はありません。</td></tr>`}
+      </tbody>
+    </table>
+  </div>
+  <div class="cmp-bar">
+    <button type="button" id="diff-prev">前の差分箇所▲</button>
+    <button type="button" id="diff-next">次の差分箇所▼</button>
+    <span class="spacer"></span>
+    <button type="button" id="cmp-print">印刷</button>
+  </div>`;
+}
 function renderDetail(id, versionIdx) {
   const rule = publicRules().find((r) => r.id === id) || rules.find((r) => r.id === id);
   if (!rule) {
@@ -359,13 +436,7 @@ function renderDetail(id, versionIdx) {
     const older = isPast ? (versionIdx > 0 ? versions[versionIdx - 1] : null)
       : (versions.length ? versions[versions.length - 1] : null);
     if (!older) compareHtml = `<p>比較できる過去の条文がありません。</p>`;
-    else {
-      const rows = diffLines(older.body, newerBody).map(([kind, line]) =>
-        kind === "same" ? `<p class="diff-same">${esc(line)}</p>`
-        : kind === "add" ? `<p class="diff-add">${esc(line)}</p>`
-        : `<p class="diff-del">${esc(line)}</p>`).join("");
-      compareHtml = `<p class="diff-note">直前の条文（${older.enforced ? fmtDate(older.enforced) + " 施行" : "過去の条文"}）との比較です。<span class="diff-add-inline">追加・改正後</span>／<span class="diff-del-inline">削除・改正前</span> <button type="button" id="diff-prev">▲前の差分箇所</button> <button type="button" id="diff-next">▼次の差分箇所</button></p><div class="body-text diff-body">${rows}</div>`;
-    }
+    else compareHtml = compareTable(rule, older, newerBody, isPast ? versions[versionIdx].enforced : rule.enforced);
   }
   let citeHtml = "";
   if (detailTab === "cite") {
@@ -433,7 +504,7 @@ function renderDetail(id, versionIdx) {
   if (window.matchMedia("(max-width: 760px)").matches) {
     app.querySelectorAll(".toc-section").forEach((d) => d.removeAttribute("open"));
   }
-  const diffEls = [...app.querySelectorAll(".diff-add, .diff-del")];
+  const diffEls = [...app.querySelectorAll(".cmp-change")];
   let diffPos = -1;
   const jumpDiff = (dir) => {
     if (!diffEls.length) return;
@@ -443,6 +514,8 @@ function renderDetail(id, versionIdx) {
   const dp = document.getElementById("diff-prev"), dn = document.getElementById("diff-next");
   if (dp) dp.addEventListener("click", () => jumpDiff(-1));
   if (dn) dn.addEventListener("click", () => jumpDiff(1));
+  const cp = document.getElementById("cmp-print");
+  if (cp) cp.addEventListener("click", () => window.print());
   // 目次の現在位置ハイライト
   const tocLinks = [...app.querySelectorAll("[data-target]")];
   if ("IntersectionObserver" in window && tocLinks.length) {
