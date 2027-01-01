@@ -294,6 +294,11 @@ function renderSearch() {
     renderSearch();
   };
   form.addEventListener("submit", (e) => { e.preventDefault(); apply(true); });
+  document.getElementById("status").addEventListener("change", (e) => {
+    searchState.group = e.target.value;
+    searchState.categories = [...(searchState.group === "旧私用規則" ? PRIVATE_CATEGORIES : CATEGORIES)];
+    renderSearch();
+  });
   const filterToggle = document.getElementById("filter-toggle");
   if (filterToggle) filterToggle.addEventListener("click", () => { searchState.showFilters = !searchState.showFilters; renderSearch(); });
   const clearBtn = document.getElementById("clear-btn");
