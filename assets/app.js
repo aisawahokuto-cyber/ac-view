@@ -192,7 +192,10 @@ function renderSearch() {
     <form id="search-form">
       <div class="status-select-row">
         <select id="status" aria-label="表示する規則の状態">
-          <option value="現行" selected>現行規則</option>
+          <option value="現行" ${s.statuses.length === 1 && s.statuses[0] === "現行" ? "selected" : ""}>現行規則</option>
+          <option value="未施行" ${s.statuses.length === 1 && s.statuses[0] === "未施行" ? "selected" : ""}>未施行の規則</option>
+          <option value="廃止" ${s.statuses.length === 1 && s.statuses[0] === "廃止" ? "selected" : ""}>廃止された規則</option>
+          <option value="" ${s.statuses.length !== 1 ? "selected" : ""}>すべての状態</option>
         </select>
       </div>
       <div class="mode-row" role="radiogroup" aria-label="検索方法">
@@ -215,9 +218,6 @@ function renderSearch() {
     <div class="results-layout">
       <aside class="filter-col" aria-label="絞り込み">
         <h2>絞り込み</h2>
-        <div class="field"><label>現行・廃止</label>
-          ${["現行", "廃止", "未施行"].map((x) => `<label class="check-row"><input type="checkbox" name="status" value="${x}" ${s.statuses.includes(x) ? "checked" : ""}>${x}</label>`).join("")}
-        </div>
         <div class="field"><label for="field">分野</label>
           <select id="field"><option value="">すべて</option>${FIELDS.map((f) => `<option ${s.field === f ? "selected" : ""}>${f}</option>`).join("")}</select></div>
         <div class="field"><label>五十音（規則名の読み）</label>
@@ -258,15 +258,15 @@ function renderSearch() {
     searchState.q = document.getElementById("q").value.trim();
     searchState.mode = form.querySelector('input[name="mode"]:checked').value;
     searchState.categories = [...form.querySelectorAll('input[name="category"]:checked')].map((x) => x.value);
-    searchState.statuses = [...app.querySelectorAll('input[name="status"]:checked')].map((x) => x.value);
+    const st = document.getElementById("status").value;
+    searchState.statuses = st ? [st] : ["現行", "未施行", "廃止"];
     searchState.field = document.getElementById("field").value;
     searchState.sort = document.getElementById("sort").value;
     renderSearch();
   };
   form.addEventListener("submit", (e) => { e.preventDefault(); apply(); });
   form.querySelectorAll('input[name="mode"], input[name="category"]').forEach((el) => el.addEventListener("change", apply));
-  app.querySelectorAll('input[name="status"]').forEach((el) => el.addEventListener("change", apply));
-  ["field", "sort"].forEach((id) => document.getElementById(id).addEventListener("change", apply));
+  ["status", "field", "sort"].forEach((id) => document.getElementById(id).addEventListener("change", apply));
   document.getElementById("clear-btn").addEventListener("click", () => {
     searchState = { q: "", mode: "name", categories: [...CATEGORIES], field: "", statuses: ["現行"], kana: "", sort: "number" };
     renderSearch();
