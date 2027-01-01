@@ -535,6 +535,12 @@ function renderDetail(id, versionIdx) {
       </details>
     </aside>
     <div class="body-col">
+      <div class="version-info">
+        <a href="javascript:void(0)" id="history-link">← 規則改正履歴</a>
+        <div class="version-date">${fmtDate(isPast ? versions[versionIdx].enforced : rule.enforced)} 施行${!isPast && rule.status !== "廃止" ? "　★ 現行施行" : ""}</div>
+        ${isPast && versions[versionIdx].label && versions[versionIdx].label !== versions[versionIdx].title ? `<div class="version-sub">${esc(versions[versionIdx].label)}</div>` : ""}
+        ${!isPast && rule.amendments ? `<div class="version-sub">${esc(String(rule.amendments).split("\n").filter(Boolean).pop() || "")}</div>` : ""}
+      </div>
       <div class="segment">
         <button type="button" data-tab="body" class="${detailTab === "body" ? "active" : ""}">条文</button>
         <button type="button" data-tab="compare" class="${detailTab === "compare" ? "active" : ""}" ${versions.length ? "" : "disabled"}>条文比較</button>
@@ -552,6 +558,11 @@ function renderDetail(id, versionIdx) {
     </div>
   </div>`;
   document.getElementById("print-btn").addEventListener("click", () => window.print());
+  const hl = document.getElementById("history-link");
+  if (hl) hl.addEventListener("click", () => {
+    const d = app.querySelector(".toc-section");
+    if (d) { d.setAttribute("open", ""); d.scrollIntoView({ behavior: "smooth" }); }
+  });
   if (window.matchMedia("(max-width: 760px)").matches) {
     app.querySelectorAll(".toc-section").forEach((d) => d.removeAttribute("open"));
   }
