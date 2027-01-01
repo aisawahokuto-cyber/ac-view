@@ -6,7 +6,10 @@ const CFG = window.AC_VIEW_CONFIG || {};
 const API_URL = (CFG.apiUrl || "").trim().replace(/\/$/, "");
 const LS_KEY = "acview.rules.v1";
 const TOKEN_KEY = "acview.adminToken";
-const CATEGORIES = ["憲章", "細則", "布令", "旧私用規則"]; // 通則・達報は細則に含む。総則は旧私用規則として扱う
+const CATEGORIES = ["憲章", "細則", "布令"]; // 自律憲章に関する規則種別。通則・達報は細則に含む
+const PRIVATE_CATEGORIES = ["総則", "私用細則", "布告", "規定書"]; // 私用規則の種別（私用細則は「細則」と表示）
+const catLabel = (c) => (c === "私用細則" ? "細則" : c);
+const isPrivate = (r) => PRIVATE_CATEGORIES.includes(r.category);
 const FIELDS = ["憲章・規則規律", "交友・社会関係", "財政", "デジタル社会規範", "諸法"];
 const STATUSES = ["現行", "未施行", "廃止", "下書き"];
 const KANA_ROWS = ["あ", "か", "さ", "た", "な", "は", "ま", "や", "ら", "わ"];
@@ -15,7 +18,7 @@ const app = document.getElementById("app");
 let rules = [];
 let loaded = false;
 let flashMessage = "";
-let searchState = { q: "", mode: "name", categories: [...CATEGORIES], field: "", statuses: ["現行"], kana: "", sort: "number" };
+let searchState = { q: "", mode: "name", categories: [...CATEGORIES], field: "", group: "現行", kana: "", sort: "number", view: "form" };
 
 /* ---------- utils ---------- */
 const esc = (s) => String(s ?? "").replace(/[&<>"']/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" }[c]));
@@ -49,7 +52,7 @@ function kanjiToNum(s) {
   return seen ? total + cur : 9999;
 }
 function numberSortKey(rule) {
-  const catOrder = CATEGORIES.indexOf(rule.category);
+  const catOrder = [...CATEGORIES, ...PRIVATE_CATEGORIES].indexOf(rule.category);
   const m = String(rule.number || "").match(/(?:細|布|通|達|総|第)([〇零一二三四五六七八九十百\d]+)/);
   const n = m ? kanjiToNum(m[1]) : 9999;
   const yearM = String(rule.number || "").match(/令和([〇零一二三四五六七八九十百\d]+)/);
@@ -58,7 +61,7 @@ function numberSortKey(rule) {
 }
 function formalNumber(r) {
   const n = String(r.number || "");
-  const prefix = r.category === "旧私用規則" ? "[旧]" : "";
+  const prefix = isPrivate(r) ? "[旧]" : "";
   let m = n.match(/^令和([〇零一二三四五六七八九十百]+)細([〇零一二三四五六七八九十百]+)$/);
   if (m) return `${prefix}令和${m[1]}年細則第${m[2]}号`;
   m = n.match(/^令和([〇零一二三四五六七八九十百]+)布([〇零一二三四五六七八九十百]+)$/);
@@ -134,7 +137,6 @@ async function loadRules(admin) {
 }
 function normalizeCategory(c) {
   if (c === "通則" || c === "達報") return "細則";
-  if (c === "総則") return "旧私用規則";
   return c;
 }
 function ruleVersions(rule) {
@@ -169,7 +171,8 @@ function filteredRules() {
   let list = publicRules().filter((r) => {
     if (!s.categories.includes(r.category)) return false;
     if (s.field && r.field !== s.field) return false;
-    if (!s.statuses.includes(r.status)) return false;
+    if (s.group === "私用規則") { if (!isPrivate(r)) return false; }
+    else if (isPrivate(r) || r.status !== s.group) return false;
     if (s.kana && kanaRow(r.reading) !== s.kana) return false;
     if (q) {
       const hay = s.mode === "name" ? norm([r.title, r.reading].join(" "))
@@ -203,10 +206,10 @@ function renderSearch() {
     <form id="search-form">
       <div class="status-select-row">
         <select id="status" aria-label="表示する規則の状態">
-          <option value="現行" ${s.statuses.length === 1 && s.statuses[0] === "現行" ? "selected" : ""}>現行規則</option>
-          <option value="未施行" ${s.statuses.length === 1 && s.statuses[0] === "未施行" ? "selected" : ""}>未施行の規則</option>
-          <option value="廃止" ${s.statuses.length === 1 && s.statuses[0] === "廃止" ? "selected" : ""}>廃止された規則</option>
-          <option value="" ${s.statuses.length !== 1 ? "selected" : ""}>すべての状態</option>
+          <option value="現行" ${s.group === "現行" ? "selected" : ""}>現行規則</option>
+          <option value="未施行" ${s.group === "未施行" ? "selected" : ""}>未施行規則</option>
+          <option value="廃止" ${s.group === "廃止" ? "selected" : ""}>廃止規則</option>
+          <option value="私用規則" ${s.group === "私用規則" ? "selected" : ""}>私用規則</option>
         </select>
       </div>
       <div class="mode-row" role="radiogroup" aria-label="検索方法">
@@ -217,15 +220,15 @@ function renderSearch() {
       </div>
       <div class="category-bar">
         <span class="bar-label">規則種別</span>
-        ${CATEGORIES.map((c) => `<label><input type="checkbox" name="category" value="${c}" ${s.categories.includes(c) ? "checked" : ""}>${c}</label>`).join("")}
+        ${(s.group === "私用規則" ? PRIVATE_CATEGORIES : CATEGORIES).map((c) => `<label><input type="checkbox" name="category" value="${c}" ${s.categories.includes(c) ? "checked" : ""}>${catLabel(c)}</label>`).join("")}
       </div>
       <div class="search-box">
         <input id="q" type="search" value="${esc(s.q)}" placeholder="${placeholder}" aria-label="検索語">
         <button type="submit" aria-label="検索"><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" aria-hidden="true"><circle cx="10.5" cy="10.5" r="7"/><line x1="16" y1="16" x2="22" y2="22"/></svg>検索</button>
       </div>
     </form>
-    <div class="info-box">自律憲章並びにそれに基づく細則・布令を検索・閲覧できます。現行規則は <b>${all.filter((r) => r.status === "現行").length} 件</b>登録されています。</div>
-
+    <div class="info-box">自律憲章並びにそれに基づく細則・布令を検索・閲覧できます。現行規則は <b>${all.filter((r) => r.status === "現行" && !isPrivate(r)).length} 件</b>登録されています。</div>
+    ${s.view === "results" ? `
     <div class="results-layout">
       <aside class="filter-col" aria-label="絞り込み">
         <h2>絞り込み</h2>
@@ -252,7 +255,7 @@ function renderSearch() {
           <li class="result-item">
             <a class="rule-title" href="#/rule/${encodeURIComponent(r.id)}">${highlight(r.title, s.q)}${r.number ? `（${esc(formalNumber(r))}）` : ""}</a>
             <div class="result-meta-line">
-              <span class="badge cat">${esc(r.category)}</span>${statusBadge(r.status)}
+              <span class="badge cat">${esc(catLabel(r.category))}</span>${statusBadge(r.status)}
               <span>公布日 ${fmtDate(r.promulgated)}</span>
               <span>施行日 ${fmtDate(r.enforced)}</span>
               ${r.field ? `<span>${esc(r.field)}</span>` : ""}
@@ -261,28 +264,37 @@ function renderSearch() {
           </li>`).join("")}
         </ul>` : `<div class="empty">検索結果が見つかりませんでした。検索条件を変更して再度ご確認ください。</div>`}
       </section>
-    </div>
+    </div>` : ""}
   </div>
   `;
   const form = document.getElementById("search-form");
-  const apply = () => {
+  const apply = (toResults) => {
     searchState.q = document.getElementById("q").value.trim();
     searchState.mode = form.querySelector('input[name="mode"]:checked').value;
-    searchState.categories = [...form.querySelectorAll('input[name="category"]:checked')].map((x) => x.value);
-    const st = document.getElementById("status").value;
-    searchState.statuses = st ? [st] : ["現行", "未施行", "廃止"];
-    searchState.field = document.getElementById("field").value;
-    searchState.sort = document.getElementById("sort").value;
+    const group = document.getElementById("status").value;
+    if (group !== searchState.group) {
+      searchState.group = group;
+      searchState.categories = [...(group === "私用規則" ? PRIVATE_CATEGORIES : CATEGORIES)];
+    } else {
+      searchState.categories = [...form.querySelectorAll('input[name="category"]:checked')].map((x) => x.value);
+    }
+    const fieldEl = document.getElementById("field");
+    if (fieldEl) searchState.field = fieldEl.value;
+    const sortEl = document.getElementById("sort");
+    if (sortEl) searchState.sort = sortEl.value;
+    if (toResults) searchState.view = "results";
     renderSearch();
   };
-  form.addEventListener("submit", (e) => { e.preventDefault(); apply(); });
-  form.querySelectorAll('input[name="mode"], input[name="category"]').forEach((el) => el.addEventListener("change", apply));
-  ["status", "field", "sort"].forEach((id) => document.getElementById(id).addEventListener("change", apply));
-  document.getElementById("clear-btn").addEventListener("click", () => {
-    searchState = { q: "", mode: "name", categories: [...CATEGORIES], field: "", statuses: ["現行"], kana: "", sort: "number" };
+  form.addEventListener("submit", (e) => { e.preventDefault(); apply(true); });
+  form.querySelectorAll('input[name="mode"], input[name="category"]').forEach((el) => el.addEventListener("change", () => apply(false)));
+  document.getElementById("status").addEventListener("change", () => apply(false));
+  ["field", "sort"].forEach((id) => { const el = document.getElementById(id); if (el) el.addEventListener("change", () => apply(false)); });
+  const clearBtn = document.getElementById("clear-btn");
+  if (clearBtn) clearBtn.addEventListener("click", () => {
+    searchState = { q: "", mode: "name", categories: [...CATEGORIES], field: "", group: "現行", kana: "", sort: "number", view: "form" };
     renderSearch();
   });
-  app.querySelectorAll(".kana-btn").forEach((b) => b.addEventListener("click", () => { searchState.kana = b.dataset.kana; apply(); }));
+  app.querySelectorAll(".kana-btn").forEach((b) => b.addEventListener("click", () => { searchState.kana = b.dataset.kana; apply(false); }));
 }
 
 /* ---------- 本文表示 ---------- */
@@ -487,7 +499,7 @@ function renderDetail(id, versionIdx) {
   <section class="detail-band">
     <div class="detail-band-top">
             <h1>${esc(rule.title)}${rule.number ? `（${esc(formalNumber(rule))}）` : ""}</h1>
-      <span class="badge cat">${esc(rule.category)}</span>
+      <span class="badge cat">${esc(catLabel(rule.category))}</span>
       ${statusBadge(rule.status)}
       ${versions.length ? `<span class="badge">過去の条文あり</span>` : ""}
     </div>
@@ -722,7 +734,7 @@ function renderForm(id) {
         <div class="field"><label for="f-reading">読み（ひらがな・五十音索引用）</label>
           <input id="f-reading" value="${esc(r.reading)}" placeholder="例：ぜっこうにかんするさいそく"></div>
         <div class="field"><label for="f-category">種別 *</label>
-          <select id="f-category">${opt(CATEGORIES, r.category)}</select></div>
+          <select id="f-category">${opt([...CATEGORIES, ...PRIVATE_CATEGORIES], r.category)}</select></div>
         <div class="field"><label for="f-field">分野</label>
           <select id="f-field">${opt(FIELDS, r.field)}</select></div>
         <div class="field"><label for="f-number">規則番号</label>
