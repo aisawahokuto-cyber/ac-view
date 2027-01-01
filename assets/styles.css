@@ -365,3 +365,5 @@ a.history-item:hover{background:var(--bar)}
   .side-history .history-item .sub{color:#555;font-size:13px;margin:4px 0 0 1em}
   #history-link{display:none}
 }
+
+.site-header{position:sticky;top:0;z-index:50;background:#fff}
