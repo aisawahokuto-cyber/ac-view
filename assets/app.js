@@ -78,6 +78,13 @@ function formalNumber(r) {
   if (m) return `${prefix}令和${m[1]}年${m[2]}月${m[3]}日`;
   return prefix + n;
 }
+function enforcedText(rule) {
+  if (rule.enforced) return fmtDate(rule.enforced) + " 施行";
+  const m = String(rule.body || "").match(/本規則は(.+?)施行する。/);
+  if (m) return m[1].replace(/から$/, "").replace(/に$/, "") + " 施行";
+  const m2 = String(rule.body || "").match(/(令和[^。\n]*?布令で定める日)/);
+  return m2 ? m2[1] + " 施行" : "施行日未定";
+}
 function statusBadge(status) {
   const cls = status === "現行" ? "current" : status === "廃止" ? "abolished" : status === "未施行" ? "pending" : "draft";
   return `<span class="badge ${cls}">${esc(status || "現行")}</span>`;
@@ -266,7 +273,7 @@ function renderSearch() {
             <div class="result-meta-line">
               ${statusBadge(r.status)}
               <span>公布日 ${fmtDate(r.promulgated)}</span>
-              <span>施行日 ${fmtDate(r.enforced)}</span>
+              <span>施行日 ${esc(enforcedText(r).replace(/ 施行$/, ""))}</span>
               ${r.field ? `<span>${esc(r.field)}</span>` : ""}
             </div>
             ${s.q && s.mode === "keyword" ? `<div class="result-snippet">${snippet(r.body, s.q)}</div>` : ""}
@@ -546,7 +553,7 @@ function renderDetail(id, versionIdx) {
     return m ? `（令和${m[1]}年${m[2] === "細" ? "細則" : "布令"}第${m[3]}号）` : "";
   };
   const historyItems = [
-    `<a class="history-item ${!isPast ? "current" : ""}" href="#/rule/${encodeURIComponent(rule.id)}"><span>${fmtDate(rule.enforced)} 施行</span>${rule.status === "廃止" ? "" : `<span class="star" title="現行施行">★</span>`}${amendLines.length ? `<div class="sub">${esc(amendNumber(amendLines[amendLines.length - 1]))}</div>` : `<div class="sub">（新規制定）</div>`}</a>`,
+    `<a class="history-item ${!isPast ? "current" : ""}" href="#/rule/${encodeURIComponent(rule.id)}"><span>${esc(enforcedText(rule))}</span>${rule.status === "廃止" ? "" : `<span class="star" title="現行施行">★</span>`}${amendLines.length ? `<div class="sub">${esc(amendNumber(amendLines[amendLines.length - 1]))}</div>` : `<div class="sub">（新規制定）</div>`}</a>`,
     ...versions.map((v, i) => ({ v, i })).reverse().map(({ v, i }) =>
       `<a class="history-item ${isPast && versionIdx === i ? "current" : ""}" href="#/rule/${encodeURIComponent(rule.id)}/v/${i}"><span>${v.enforced ? fmtDate(v.enforced) + " 施行" : "過去の条文"}</span>${i === 0 ? `<div class="sub">（新規制定）</div>` : amendLines[i - 1] ? `<div class="sub">${esc(amendNumber(amendLines[i - 1]))}</div>` : ""}</a>`)
   ].join("");
@@ -581,7 +588,7 @@ function renderDetail(id, versionIdx) {
       <div class="version-info">
         <a href="javascript:void(0)" id="history-link">← 規則改正履歴</a>
         <div id="history-panel" hidden><div class="history-head"><a href="javascript:void(0)" id="history-close">← 戻る</a>　規則改正履歴</div>${historyItems}</div>
-        <div class="version-date">${fmtDate(isPast ? versions[versionIdx].enforced : rule.enforced)} 施行${!isPast && rule.status !== "廃止" ? "　★ 現行施行" : ""}</div>
+        <div class="version-date">${isPast ? fmtDate(versions[versionIdx].enforced) + " 施行" : esc(enforcedText(rule))}${!isPast && rule.status !== "廃止" ? "　★ 現行施行" : ""}</div>
         ${isPast && versions[versionIdx].label && versions[versionIdx].label !== versions[versionIdx].title ? `<div class="version-sub">${esc(versions[versionIdx].label)}</div>` : ""}
         ${!isPast && rule.amendments ? `<div class="version-sub">${esc(amendmentLabel(String(rule.amendments).split("\n").filter(Boolean).pop() || ""))}</div>` : ""}
       </div>
