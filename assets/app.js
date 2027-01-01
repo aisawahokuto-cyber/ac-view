@@ -311,7 +311,7 @@ function renderBody(body, q) {
     if (!line) continue;
     const chapter = line.match(/^(第[〇零一二三四五六七八九十百]+章)\s*(.*)$/);
     const article = line.match(/^(第[〇零一二三四五六七八九十百]+条(?:の[〇零一二三四五六七八九十百]+)?)\s*(.*)$/);
-    const heading = /^(前文|公布文|附則|目次)$/.test(line);
+    const heading = /^(前文|公布文|附則（.*）|附則|目次)$/.test(line);
     if (chapter) {
       const id = "sec-" + toc.length;
       toc.push({ id, label: line, chapter: true });
