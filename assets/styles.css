@@ -244,3 +244,6 @@ a.history-item:hover{background:var(--bar)}
 .cmp-bar button{background:none;border:none;color:#0b57a4;font-size:14px;cursor:pointer;padding:6px 2px}
 .cmp-bar .spacer{flex:1}
 @media (max-width:760px){.cmp-table{font-size:13px}.cmp-table td{padding:5px 6px}}
+
+.cmp-table td p{margin:0 0 4px;text-indent:0}
+.cmp-table td p:last-child{margin-bottom:0}

@@ -360,38 +360,63 @@ function charDiff(oldLine, newLine) {
   flush();
   return [oh, nh];
 }
-function compareTable(rule, older, newerBody, newerDate) {
-  const diff = diffLines(older.body, newerBody);
-  // 連続する削除・追加を対応付けて行にする
-  const rows = [];
-  for (let k = 0; k < diff.length;) {
-    if (diff[k][0] === "same") { rows.push({ kind: "same", old: diff[k][1], neu: diff[k][1] }); k++; continue; }
-    const dels = [], adds = [];
-    while (k < diff.length && diff[k][0] !== "same") {
-      (diff[k][0] === "del" ? dels : adds).push(diff[k][1]); k++;
-    }
-    const len = Math.max(dels.length, adds.length);
-    for (let t = 0; t < len; t++) rows.push({ kind: "change", old: dels[t] || null, neu: adds[t] || null });
-  }
-  // 条・章ごとにまとめ、差分のあるまとまりだけ出す
-  const isHead = (l) => l && /^(第[〇零一二三四五六七八九十百]+章|第[〇零一二三四五六七八九十百]+条(?:の[〇零一二三四五六七八九十百]+)?|前文|公布文|附則)/.test(l);
-  const groups = [];
+function articleBlocks(body) {
+  const lines = String(body || "").split("\n").map((l) => l.trim()).filter(Boolean);
+  const blocks = [];
   let cur = null;
-  for (const r of rows) {
-    if (isHead(r.neu) || isHead(r.old) || !cur) { cur = []; groups.push(cur); }
-    cur.push(r);
+  const artRe = /^(第[〇零一二三四五六七八九十百]+条(?:の[〇零一二三四五六七八九十百]+)?)/;
+  const chapRe = /^(第[〇零一二三四五六七八九十百]+章|前文|公布文|附則)/;
+  for (const line of lines) {
+    const art = line.match(artRe);
+    if (chapRe.test(line)) {
+      cur = { key: "chap:" + line, chapter: true, lines: [line] };
+      blocks.push(cur); cur = null;
+    } else if (art) {
+      // 直前の（条のタイトル）行があれば同じ枠に入れる
+      const prev = blocks[blocks.length - 1];
+      if (prev && prev.pendingTitle) { prev.key = art[1]; prev.pendingTitle = false; prev.lines.push(line); cur = prev; }
+      else { cur = { key: art[1], lines: [line] }; blocks.push(cur); }
+    } else if (/^（.+）$/.test(line) && !cur) {
+      cur = { key: "title:" + line, pendingTitle: true, lines: [line] };
+      blocks.push(cur); cur = null;
+    } else if (cur) cur.lines.push(line);
+    else { cur = { key: "text:" + line.slice(0, 20), lines: [line] }; blocks.push(cur); }
   }
-  const shown = groups.filter((g) => g.some((r) => r.kind === "change"));
-  const cell = (r, side) => {
-    const line = side === "new" ? r.neu : r.old;
-    if (r.kind === "same") return `<td class="cmp-same">${esc(line)}</td>`;
-    if (line === null) return `<td class="cmp-empty"></td>`;
-    if (r.old !== null && r.neu !== null) {
-      const [oh, nh] = charDiff(r.old, r.neu);
-      return `<td class="cmp-change">${side === "new" ? nh : oh}</td>`;
-    }
-    return `<td class="cmp-change"><mark>${esc(line)}</mark></td>`;
+  return blocks;
+}
+function compareTable(rule, older, newerBody, newerDate) {
+  const oldBlocks = articleBlocks(older.body);
+  const newBlocks = articleBlocks(newerBody);
+  // 条番号などのキーで新旧の枠を対応付ける
+  const pairs = [];
+  const usedOld = new Set();
+  const oldByKey = new Map();
+  oldBlocks.forEach((b, i) => { if (!oldByKey.has(b.key)) oldByKey.set(b.key, []); oldByKey.get(b.key).push(i); });
+  for (const nb of newBlocks) {
+    const cand = (oldByKey.get(nb.key) || []).find((i) => !usedOld.has(i));
+    if (cand !== undefined) { usedOld.add(cand); pairs.push({ old: oldBlocks[cand], neu: nb }); }
+    else pairs.push({ old: null, neu: nb });
+  }
+  oldBlocks.forEach((b, i) => { if (!usedOld.has(i)) pairs.push({ old: b, neu: null }); });
+  const blockHtml = (b, other, side) => {
+    if (!b) return `<td class="cmp-empty"></td>`;
+    const same = other && b.lines.join("\n") === other.lines.join("\n");
+    if (same) return `<td class="cmp-same">${b.lines.map((l) => `<p>${esc(l)}</p>`).join("")}</td>`;
+    if (!other) return `<td class="cmp-change">${b.lines.map((l) => `<p><mark>${esc(l)}</mark></p>`).join("")}</td>`;
+    const html = b.lines.map((l, i) => {
+      const o = other.lines[i];
+      if (o === undefined) return `<p><mark>${esc(l)}</mark></p>`;
+      if (o === l) return `<p>${esc(l)}</p>`;
+      const [oh, nh] = side === "new" ? charDiff(o, l) : charDiff(l, o);
+      return `<p>${side === "new" ? nh : oh}</p>`;
+    }).join("");
+    return `<td class="cmp-change">${html}</td>`;
   };
+  const shown = pairs.filter((pr) => {
+    const a = pr.old ? pr.old.lines.join("\n") : null;
+    const b = pr.neu ? pr.neu.lines.join("\n") : null;
+    return a !== b;
+  });
   const band = `${esc(formalNumber(rule))}／${esc(rule.title)}`;
   return `
   <div class="cmp-wrap">
@@ -402,7 +427,7 @@ function compareTable(rule, older, newerBody, newerDate) {
         <tr><td class="cmp-band">${band}</td><td class="cmp-band">${band}</td></tr>
       </thead>
       <tbody>
-      ${shown.length ? shown.map((g) => g.map((r) => `<tr>${cell(r, "new")}${cell(r, "old")}</tr>`).join("")).join("") : `<tr><td class="cmp-same" colspan="2">差分はありません。</td></tr>`}
+      ${shown.length ? shown.map((pr) => `<tr>${blockHtml(pr.neu, pr.old, "new")}${blockHtml(pr.old, pr.neu, "old")}</tr>`).join("") : `<tr><td class="cmp-same" colspan="2">差分はありません。</td></tr>`}
       </tbody>
     </table>
   </div>
