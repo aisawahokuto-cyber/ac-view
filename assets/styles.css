@@ -254,3 +254,9 @@ a.history-item:hover{background:var(--bar)}
 .body-number{margin-bottom:2px}
 
 @media (max-width:760px){.body-title{margin-left:1em;font-size:20px}}
+
+.toc .history-item{font-size:15px;padding:10px;display:flex;flex-wrap:wrap;align-items:center;justify-content:space-between}
+.toc .history-item .sub{width:100%;margin-left:1em;font-size:13px}
+.toc .history-item .star{color:#222}
+.toc .history-item.current{background:#e3f0fa}
+.toc-section summary{font-size:14px;color:#333}
