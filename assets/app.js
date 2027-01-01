@@ -376,7 +376,8 @@ function articleBlocks(body) {
       const prev = blocks[blocks.length - 1];
       if (prev && prev.pendingTitle) { prev.key = art[1]; prev.pendingTitle = false; prev.lines.push(line); cur = prev; }
       else { cur = { key: art[1], lines: [line] }; blocks.push(cur); }
-    } else if (/^（.+）$/.test(line) && !cur) {
+    } else if (/^（.+）$/.test(line)) {
+      // 条文の下の（タイトル）は次の条のタイトル
       cur = { key: "title:" + line, pendingTitle: true, lines: [line] };
       blocks.push(cur); cur = null;
     } else if (cur) cur.lines.push(line);
