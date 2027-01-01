@@ -227,7 +227,6 @@ function renderSearch() {
         <button type="submit" aria-label="検索"><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" aria-hidden="true"><circle cx="10.5" cy="10.5" r="7"/><line x1="16" y1="16" x2="22" y2="22"/></svg>検索</button>
       </div>
     </form>
-    <div class="info-box">自律憲章並びにそれに基づく細則・布令を検索・閲覧できます。現行規則は <b>${all.filter((r) => r.status === "現行" && !isPrivate(r)).length} 件</b>登録されています。</div>
     ${s.view === "results" ? `
     <div class="results-layout">
       <aside class="filter-col" aria-label="絞り込み">
