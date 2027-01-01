@@ -377,9 +377,9 @@ function renderDetail(id, versionIdx) {
       : `<p>この規則を引用している規則はありません。</p>`;
   }
   const historyItems = [
-    `<a class="history-item ${!isPast ? "current" : ""}" href="#/rule/${encodeURIComponent(rule.id)}">▤ ${fmtDate(rule.enforced)} 施行${rule.status === "廃止" ? "" : `<div class="sub">★現行施行</div>`}</a>`,
+    `<a class="history-item ${!isPast ? "current" : ""}" href="#/rule/${encodeURIComponent(rule.id)}">${fmtDate(rule.enforced)} 施行${rule.status === "廃止" ? "" : `<div class="sub">★現行施行</div>`}</a>`,
     ...versions.map((v, i) => ({ v, i })).reverse().map(({ v, i }) =>
-      `<a class="history-item ${isPast && versionIdx === i ? "current" : ""}" href="#/rule/${encodeURIComponent(rule.id)}/v/${i}">▤ ${v.enforced ? fmtDate(v.enforced) + " 施行" : "過去の条文"}</a>`)
+      `<a class="history-item ${isPast && versionIdx === i ? "current" : ""}" href="#/rule/${encodeURIComponent(rule.id)}/v/${i}">${v.enforced ? fmtDate(v.enforced) + " 施行" : "過去の条文"}</a>`)
   ].join("");
   app.innerHTML = `
   <section class="detail-band">
