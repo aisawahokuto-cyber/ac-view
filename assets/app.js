@@ -209,7 +209,7 @@ function renderSearch() {
           <option value="現行" ${s.group === "現行" ? "selected" : ""}>現行規則</option>
           <option value="未施行" ${s.group === "未施行" ? "selected" : ""}>未施行規則</option>
           <option value="廃止" ${s.group === "廃止" ? "selected" : ""}>廃止規則</option>
-          <option value="旧私用規則" ${s.group === "旧私用規則" ? "selected" : ""}>私用規則</option>
+          <option value="旧私用規則" ${s.group === "旧私用規則" ? "selected" : ""}>旧私用規則</option>
         </select>
       </div>
       <div class="mode-row" role="radiogroup" aria-label="検索方法">
