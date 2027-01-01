@@ -342,3 +342,6 @@ a.history-item:hover{background:var(--bar)}
 
 .toc-chapter summary{padding:12px 6px}
 .toc-chapter summary::before{font-size:22px;display:inline-block;width:1.2em;vertical-align:-2px}
+
+.toc-chapter summary::before{content:"∨ ";font-size:24px;font-weight:bold}
+.toc-chapter:not([open]) summary::before{content:"＞ "}
