@@ -333,3 +333,7 @@ a.history-item:hover{background:var(--bar)}
 #toc-panel li.article{margin-left:1em}
 
 .toc a,#toc-panel a{color:#111;text-decoration:none}
+
+.body-text p.para{padding-left:0;text-indent:0;margin:2px 0}
+.body-text p.item{padding-left:1em;text-indent:0;margin:2px 0}
+.body-text p.article{margin:14px 0 2px}

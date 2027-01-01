@@ -336,7 +336,9 @@ function renderBody(body, q) {
       toc.push({ id, label: article[1] + (pendingTitle ? pendingTitle : ""), chapter: false });
       pendingTitle = "";
       html += `<p class="article" id="${id}"><span class="article-label">${esc(article[1])}</span>${highlight(article[2], q)}</p>`;
-    } else if (/^[〇零一二三四五六七八九十]+、/.test(line) || /^\d+\s/.test(line) || /^[０-９]/.test(line)) {
+    } else if (/^[〇零一二三四五六七八九十]+、/.test(line)) {
+      html += `<p class="item">${highlight(line, q)}</p>`;
+    } else if (/^\d+\s/.test(line) || /^[０-９]/.test(line)) {
       html += `<p class="para">${highlight(line, q)}</p>`;
     } else {
       html += `<p>${highlight(line, q)}</p>`;
