@@ -690,7 +690,6 @@ async function renderAdmin(message) {
   });
   app.querySelectorAll("[data-delete]").forEach((b) => b.addEventListener("click", async () => {
     const target = rules.find((r) => r.id === b.dataset.delete);
-    if (!confirm(`「${target ? target.title : ""}」を削除します。よろしいですか？\n（廃止として残す場合は、削除ではなく状態を「廃止」に変更してください）`)) return;
     try {
       if (API_URL) await apiPost({ action: "delete", token: adminToken(), id: b.dataset.delete });
       rules = rules.filter((r) => r.id !== b.dataset.delete);
