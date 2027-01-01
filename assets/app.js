@@ -152,13 +152,15 @@ function route() {
 window.addEventListener("hashchange", route);
 
 /* ---------- 検索画面 ---------- */
-function filteredRules() {
+function filteredRules(ignoreStatus) {
   const s = searchState;
   const q = norm(s.q);
   let list = publicRules().filter((r) => {
     if (!s.categories.includes(r.category)) return false;
     if (s.field && r.field !== s.field) return false;
-    if (s.status && r.status !== s.status) return false;
+    // 規則名・規則番号が検索語に当たる廃止規則は、状態の絞り込みにかかわらず出す
+    const titleHit = q && (norm(r.title).includes(q) || norm(r.number).includes(q));
+    if (!ignoreStatus && s.status && r.status !== s.status && !titleHit) return false;
     if (s.kana && kanaRow(r.reading) !== s.kana) return false;
     if (q) {
       const hay = s.mode === "name" ? norm([r.title, r.reading].join(" "))
@@ -182,7 +184,12 @@ function renderSearch() {
   document.title = "AC-View｜愛沢北斗例規集";
   const s = searchState;
   const all = publicRules();
-  const list = filteredRules();
+  let list = filteredRules();
+  let statusFallback = false;
+  if (!list.length && s.status) {
+    const alt = filteredRules(true);
+    if (alt.length) { list = alt; statusFallback = true; }
+  }
   const charter = all.find((r) => r.id === "jiritsu-kensho");
   const placeholder = s.mode === "name" ? "規則名を入力してください"
     : s.mode === "number" ? "規則番号（例：令和八細十二）"
@@ -236,6 +243,7 @@ function renderSearch() {
       </aside>
       <section aria-label="検索結果">
         <p class="result-meta">検索結果 ${list.length} 件</p>
+        ${statusFallback ? `<div class="notice">「${esc(s.status === "現行" ? "現行規則" : s.status)}」には該当が無いため、すべての状態から表示しています。</div>` : ""}
         ${list.length ? `<ul class="result-list">
         ${list.map((r) => `
           <li class="result-item">
