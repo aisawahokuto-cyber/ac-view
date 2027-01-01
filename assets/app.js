@@ -263,7 +263,7 @@ function renderSearch() {
           <li class="result-item">
             <a class="rule-title" href="#/rule/${encodeURIComponent(r.id)}">${highlight(r.title, s.q)}${r.number ? `（${esc(formalNumber(r))}）` : ""}</a>
             <div class="result-meta-line">
-              <span class="badge cat">${esc(catLabel(r.category))}</span>${statusBadge(r.status)}
+              ${statusBadge(r.status)}
               <span>公布日 ${fmtDate(r.promulgated)}</span>
               <span>施行日 ${fmtDate(r.enforced)}</span>
               ${r.field ? `<span>${esc(r.field)}</span>` : ""}
@@ -294,9 +294,6 @@ function renderSearch() {
     renderSearch();
   };
   form.addEventListener("submit", (e) => { e.preventDefault(); apply(true); });
-  form.querySelectorAll('input[name="mode"], input[name="category"]').forEach((el) => el.addEventListener("change", () => apply(false)));
-  document.getElementById("status").addEventListener("change", () => apply(false));
-  ["field", "sort"].forEach((id) => { const el = document.getElementById(id); if (el) el.addEventListener("change", () => apply(false)); });
   const filterToggle = document.getElementById("filter-toggle");
   if (filterToggle) filterToggle.addEventListener("click", () => { searchState.showFilters = !searchState.showFilters; renderSearch(); });
   const clearBtn = document.getElementById("clear-btn");
