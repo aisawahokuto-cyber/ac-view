@@ -273,3 +273,17 @@ a.history-item:hover{background:var(--bar)}
 .version-sub{margin-top:6px;color:#333}
 
 #history-panel{margin-top:10px;border:1px solid var(--line);border-radius:6px;overflow:hidden}
+
+.mobile-bar{display:none}
+#toc-panel{border:1px solid var(--line);border-radius:6px;padding:10px 16px;margin-bottom:12px;max-height:50vh;overflow:auto}
+#toc-panel ul{list-style:none;margin:0;padding:0}
+#toc-panel li{padding:6px 0;border-bottom:1px solid var(--line)}
+#toc-panel li.chapter{font-weight:bold}
+@media (max-width:760px){
+  .toc{display:none}
+  .segment{display:none}
+  .mobile-bar{display:flex;gap:12px;margin-bottom:14px}
+  .mobile-bar button{flex:0 0 28%;padding:12px;background:#fff;border:1px solid #999;border-radius:8px;font-size:16px}
+  .mobile-bar select{flex:1;padding:12px;background:#fff;border:1px solid #999;border-radius:8px;font-size:16px}
+  #history-panel .history-item{padding:14px 16px;font-size:16px}
+}

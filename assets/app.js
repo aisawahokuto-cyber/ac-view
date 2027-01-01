@@ -535,6 +535,15 @@ function renderDetail(id, versionIdx) {
         ${isPast && versions[versionIdx].label && versions[versionIdx].label !== versions[versionIdx].title ? `<div class="version-sub">${esc(versions[versionIdx].label)}</div>` : ""}
         ${!isPast && rule.amendments ? `<div class="version-sub">${esc(String(rule.amendments).split("\n").filter(Boolean).pop() || "")}</div>` : ""}
       </div>
+      <div class="mobile-bar">
+        <button type="button" id="toc-btn">目次</button>
+        <select id="tab-select" aria-label="表示切替">
+          <option value="body" ${detailTab === "body" ? "selected" : ""}>条文</option>
+          <option value="compare" ${detailTab === "compare" ? "selected" : ""} ${versions.length ? "" : "disabled"}>条文比較</option>
+          <option value="cite" ${detailTab === "cite" ? "selected" : ""}>引用元</option>
+        </select>
+      </div>
+      <div id="toc-panel" hidden>${toc.length ? `<ul>${toc.map((t) => `<li class="${t.chapter ? "chapter" : "article"}"><a href="javascript:void(0)" data-target="${t.id}">${esc(t.label)}</a></li>`).join("")}</ul>` : "<p>目次はありません。</p>"}</div>
       <div class="segment">
         <button type="button" data-tab="body" class="${detailTab === "body" ? "active" : ""}">条文</button>
         <button type="button" data-tab="compare" class="${detailTab === "compare" ? "active" : ""}" ${versions.length ? "" : "disabled"}>条文比較</button>
@@ -552,6 +561,13 @@ function renderDetail(id, versionIdx) {
     </div>
   </div>`;
   document.getElementById("print-btn").addEventListener("click", () => window.print());
+  const tocBtn = document.getElementById("toc-btn");
+  if (tocBtn) tocBtn.addEventListener("click", () => {
+    const d = document.getElementById("toc-panel");
+    if (d) d.hidden = !d.hidden;
+  });
+  const tabSelect = document.getElementById("tab-select");
+  if (tabSelect) tabSelect.addEventListener("change", () => { detailTab = tabSelect.value; renderDetail(id, versionIdx); });
   const hl = document.getElementById("history-link");
   if (hl) hl.addEventListener("click", () => {
     const d = document.getElementById("history-panel");
