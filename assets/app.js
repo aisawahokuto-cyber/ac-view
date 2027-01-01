@@ -231,7 +231,8 @@ function renderSearch() {
     ${s.view === "results" ? `
     <div class="results-layout">
       <aside class="filter-col" aria-label="絞り込み">
-        <h2>絞り込み</h2>
+        <button type="button" class="filter-toggle" id="filter-toggle" aria-expanded="${s.showFilters ? "true" : "false"}">絞り込み ${s.showFilters ? "▲" : "▼"}</button>
+        <div class="filter-body" ${s.showFilters ? "" : "hidden"}>
         <div class="field"><label for="field">分野</label>
           <select id="field"><option value="">すべて</option>${FIELDS.map((f) => `<option ${s.field === f ? "selected" : ""}>${f}</option>`).join("")}</select></div>
         <div class="field"><label>五十音（規則名の読み）</label>
@@ -247,6 +248,7 @@ function renderSearch() {
             <option value="updated" ${s.sort === "updated" ? "selected" : ""}>更新日の新しい順</option>
           </select></div>
         <button class="clear-link" type="button" id="clear-btn">検索条件をクリア</button>
+        </div>
       </aside>
       <section aria-label="検索結果">
         <p class="result-meta">検索結果 ${list.length} 件</p>
@@ -289,6 +291,8 @@ function renderSearch() {
   form.querySelectorAll('input[name="mode"], input[name="category"]').forEach((el) => el.addEventListener("change", () => apply(false)));
   document.getElementById("status").addEventListener("change", () => apply(false));
   ["field", "sort"].forEach((id) => { const el = document.getElementById(id); if (el) el.addEventListener("change", () => apply(false)); });
+  const filterToggle = document.getElementById("filter-toggle");
+  if (filterToggle) filterToggle.addEventListener("click", () => { searchState.showFilters = !searchState.showFilters; renderSearch(); });
   const clearBtn = document.getElementById("clear-btn");
   if (clearBtn) clearBtn.addEventListener("click", () => {
     searchState = { q: "", mode: "name", categories: [...CATEGORIES], field: "", group: "現行", kana: "", sort: "number", view: "form" };
