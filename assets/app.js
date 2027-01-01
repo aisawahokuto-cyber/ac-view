@@ -424,8 +424,6 @@ function renderDetail(id, versionIdx) {
         : detailTab === "compare" ? compareHtml : citeHtml}
       <div class="detail-bottombar">
         <a class="spacer" href="#/">← 検索結果へ</a>
-        ${prev ? `<a href="#/rule/${encodeURIComponent(prev.id)}">前の規則：${esc(prev.title)}</a>` : ""}
-        ${next ? `<a href="#/rule/${encodeURIComponent(next.id)}">次の規則：${esc(next.title)}</a>` : ""}
         <button id="copy-link" type="button">リンクをコピー</button>
         <button id="print-btn" type="button">印刷</button>
       </div>
