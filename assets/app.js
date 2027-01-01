@@ -17,6 +17,7 @@ const app = document.getElementById("app");
 
 let rules = [];
 let loaded = false;
+let loadPromise = null;
 let flashMessage = "";
 let searchState = { q: "", mode: "name", categories: [...CATEGORIES], field: "", group: "現行", kana: "", sort: "number", view: "form" };
 
@@ -210,7 +211,7 @@ function renderSearch() {
     : "キーワード（本文も検索）";
   app.innerHTML = `
   <div class="search-wrap">
-    <form id="search-form">
+    <form id="search-form">${loaded ? "" : `<p class="loading-note">読み込み中…</p>`}
       <div class="status-select-row">
         <select id="status" aria-label="表示する規則の状態">
           <option value="現行" ${s.group === "現行" ? "selected" : ""}>現行規則</option>
@@ -293,7 +294,18 @@ function renderSearch() {
     if (toResults) searchState.view = "results";
     renderSearch();
   };
-  form.addEventListener("submit", (e) => { e.preventDefault(); apply(true); });
+  form.addEventListener("submit", async (e) => {
+    e.preventDefault();
+    if (!loaded && loadPromise) {
+      const ov = document.createElement("div");
+      ov.className = "spinner-overlay";
+      ov.innerHTML = `<div class="spinner"></div><p>読み込み中…</p>`;
+      document.body.appendChild(ov);
+      try { await loadPromise; } catch (_) {}
+      ov.remove();
+    }
+    apply(true);
+  });
   document.getElementById("status").addEventListener("change", (e) => {
     searchState.group = e.target.value;
     searchState.categories = [...(searchState.group === "旧私用規則" ? PRIVATE_CATEGORIES : CATEGORIES)];
@@ -898,10 +910,11 @@ function renderForm(id) {
 (async function init() {
   const note = document.getElementById("mode-note");
   if (note) note.textContent = API_URL ? "" : "現在ローカルモードで表示しています（データはこのブラウザ内に保存されます）。";
-  try { await loadRules(false); }
-  catch (e) {
-    rules = seedRules();
-    app.innerHTML = `<div class="notice error">データの取得に失敗したため、初期データ（自律憲章）を表示します。${esc(e.message)}</div>`;
-  }
+  rules = seedRules().map((r) => ({ ...r, category: normalizeCategory(r.category) }));
   route();
+  loadPromise = loadRules(false).catch((e) => { loaded = true; });
+  loadPromise.then(() => {
+    const noteEl = app.querySelector(".loading-note");
+    if (noteEl) noteEl.remove();
+  });
 })();

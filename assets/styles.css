@@ -348,3 +348,8 @@ a.history-item:hover{background:var(--bar)}
 
 .body-text p.article-title{margin:18px 0 0;line-height:1.4}
 .body-text p.article-title + p.article{margin-top:2px}
+
+.loading-note{color:#666;font-size:14px;margin:0 0 10px}
+.spinner-overlay{position:fixed;inset:0;background:rgba(255,255,255,.85);z-index:80;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:14px}
+.spinner{width:44px;height:44px;border:5px solid #d7e6f5;border-top-color:#1a5fb4;border-radius:50%;animation:spin .8s linear infinite}
+@keyframes spin{to{transform:rotate(360deg)}}
