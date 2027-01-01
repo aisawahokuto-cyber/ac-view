@@ -527,6 +527,8 @@ function renderDetail(id, versionIdx) {
         ${historyItems}
         ${amendments.length && !versions.length ? amendments.map((a) => `<div class="history-item">${esc(a)}</div>`).join("") : ""}
       </details>
+    </aside>
+    <aside class="toc toc-col">
       <details class="toc-section" open>
         <summary>目次</summary>
         ${toc.length ? `<ul>${toc.map((t) => `<li class="${t.chapter ? "chapter" : "article"}"><a href="javascript:void(0)" data-target="${t.id}">${esc(t.label)}</a></li>`).join("")}</ul>` : "<p>目次はありません。</p>"}
