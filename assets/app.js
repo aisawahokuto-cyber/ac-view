@@ -176,7 +176,7 @@ function filteredRules() {
     if (s.kana && kanaRow(r.reading) !== s.kana) return false;
     if (q) {
       const hay = s.mode === "name" ? norm([r.title, r.reading].join(" "))
-        : s.mode === "number" ? norm(r.number)
+        : s.mode === "number" ? norm([r.number, formalNumber(r)].join(" "))
         : norm([r.title, r.reading, r.number, r.category, r.field, r.basis, r.body].join(" "));
       if (!hay.includes(q)) return false;
     }
@@ -333,6 +333,7 @@ function renderBody(body, q) {
   return { html, toc };
 }
 let detailTab = "body";
+let lastDetailId = "";
 function diffLines(oldBody, newBody) {
   const a = String(oldBody || "").split("\n").filter((l) => l.trim());
   const b = String(newBody || "").split("\n").filter((l) => l.trim());
@@ -460,6 +461,7 @@ function compareTable(rule, older, newerBody, newerDate) {
   </div>`;
 }
 function renderDetail(id, versionIdx) {
+  if (id !== lastDetailId) { detailTab = "body"; lastDetailId = id; }
   const rule = publicRules().find((r) => r.id === id) || rules.find((r) => r.id === id);
   if (!rule) {
     app.innerHTML = `<div class="empty" style="margin-top:40px">規則が見つかりませんでした。<br><a href="#/">検索画面へ戻る</a></div>`;
