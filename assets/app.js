@@ -58,13 +58,14 @@ function numberSortKey(rule) {
 }
 function formalNumber(r) {
   const n = String(r.number || "");
+  const prefix = r.category === "旧私用規則" ? "[旧]" : "";
   let m = n.match(/^令和([〇零一二三四五六七八九十百]+)細([〇零一二三四五六七八九十百]+)$/);
-  if (m) return `令和${m[1]}年細則第${m[2]}号`;
+  if (m) return `${prefix}令和${m[1]}年細則第${m[2]}号`;
   m = n.match(/^令和([〇零一二三四五六七八九十百]+)布([〇零一二三四五六七八九十百]+)$/);
-  if (m) return `令和${m[1]}年布令第${m[2]}号`;
+  if (m) return `${prefix}令和${m[1]}年布令第${m[2]}号`;
   m = n.match(/^令和([〇零一二三四五六七八九十百]+)・([〇零一二三四五六七八九十百]+)・([〇零一二三四五六七八九十百]+)$/);
-  if (m) return `令和${m[1]}年${m[2]}月${m[3]}日`;
-  return n;
+  if (m) return `${prefix}令和${m[1]}年${m[2]}月${m[3]}日`;
+  return prefix + n;
 }
 function statusBadge(status) {
   const cls = status === "現行" ? "current" : status === "廃止" ? "abolished" : status === "未施行" ? "pending" : "draft";
