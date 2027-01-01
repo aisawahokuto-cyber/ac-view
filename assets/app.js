@@ -384,8 +384,7 @@ function renderDetail(id, versionIdx) {
   app.innerHTML = `
   <section class="detail-band">
     <div class="detail-band-top">
-      <span class="doc-icon" aria-hidden="true">▤</span>
-      <h1>${esc(rule.title)}${rule.number ? `（${esc(formalNumber(rule))}）` : ""}</h1>
+            <h1>${esc(rule.title)}${rule.number ? `（${esc(formalNumber(rule))}）` : ""}</h1>
       <span class="badge cat">${esc(rule.category)}</span>
       ${statusBadge(rule.status)}
       ${versions.length ? `<span class="badge">過去の条文あり</span>` : ""}
