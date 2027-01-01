@@ -324,3 +324,10 @@ a.history-item:hover{background:var(--bar)}
 .toc-chapter ul{list-style:none;margin:0;padding:0 0 0 1.4em}
 .toc-chapter li{padding:3px 0;line-height:1.35}
 #toc-panel li{padding:4px 0;line-height:1.35}
+
+.toc-chapter summary{padding:10px 6px;font-size:16px}
+.toc-chapter ul{padding-left:1em}
+.toc-chapter li{padding:9px 6px;font-size:16px}
+#toc-panel ul{padding:8px 20px}
+#toc-panel li{padding:9px 6px;font-size:16px}
+#toc-panel li.article{margin-left:1em}
