@@ -528,9 +528,9 @@ function renderDetail(id, versionIdx) {
     return m ? `（令和${m[1]}年${m[2] === "細" ? "細則" : "布令"}第${m[3]}号）` : "";
   };
   const historyItems = [
-    `<a class="history-item ${!isPast ? "current" : ""}" href="#/rule/${encodeURIComponent(rule.id)}"><span>🗋 ${fmtDate(rule.enforced)} 施行</span>${rule.status === "廃止" ? "" : `<span class="star" title="現行施行">★</span>`}${amendLines.length ? `<div class="sub">${esc(amendNumber(amendLines[amendLines.length - 1]))}</div>` : `<div class="sub">（新規制定）</div>`}</a>`,
+    `<a class="history-item ${!isPast ? "current" : ""}" href="#/rule/${encodeURIComponent(rule.id)}"><span>${fmtDate(rule.enforced)} 施行</span>${rule.status === "廃止" ? "" : `<span class="star" title="現行施行">★</span>`}${amendLines.length ? `<div class="sub">${esc(amendNumber(amendLines[amendLines.length - 1]))}</div>` : `<div class="sub">（新規制定）</div>`}</a>`,
     ...versions.map((v, i) => ({ v, i })).reverse().map(({ v, i }) =>
-      `<a class="history-item ${isPast && versionIdx === i ? "current" : ""}" href="#/rule/${encodeURIComponent(rule.id)}/v/${i}"><span>🗋 ${v.enforced ? fmtDate(v.enforced) + " 施行" : "過去の条文"}</span>${i === 0 ? `<div class="sub">（新規制定）</div>` : amendLines[i - 1] ? `<div class="sub">${esc(amendNumber(amendLines[i - 1]))}</div>` : ""}</a>`)
+      `<a class="history-item ${isPast && versionIdx === i ? "current" : ""}" href="#/rule/${encodeURIComponent(rule.id)}/v/${i}"><span>${v.enforced ? fmtDate(v.enforced) + " 施行" : "過去の条文"}</span>${i === 0 ? `<div class="sub">（新規制定）</div>` : amendLines[i - 1] ? `<div class="sub">${esc(amendNumber(amendLines[i - 1]))}</div>` : ""}</a>`)
   ].join("");
   app.innerHTML = `
   <section class="detail-band">
