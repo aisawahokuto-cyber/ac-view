@@ -171,7 +171,7 @@ function filteredRules() {
   let list = publicRules().filter((r) => {
     if (!s.categories.includes(r.category)) return false;
     if (s.field && r.field !== s.field) return false;
-    if (s.group === "私用規則") { if (!isPrivate(r)) return false; }
+    if (s.group === "旧私用規則") { if (!isPrivate(r)) return false; }
     else if (isPrivate(r) || r.status !== s.group) return false;
     if (s.kana && kanaRow(r.reading) !== s.kana) return false;
     if (q) {
@@ -209,7 +209,7 @@ function renderSearch() {
           <option value="現行" ${s.group === "現行" ? "selected" : ""}>現行規則</option>
           <option value="未施行" ${s.group === "未施行" ? "selected" : ""}>未施行規則</option>
           <option value="廃止" ${s.group === "廃止" ? "selected" : ""}>廃止規則</option>
-          <option value="私用規則" ${s.group === "私用規則" ? "selected" : ""}>私用規則</option>
+          <option value="旧私用規則" ${s.group === "旧私用規則" ? "selected" : ""}>私用規則</option>
         </select>
       </div>
       <div class="mode-row" role="radiogroup" aria-label="検索方法">
@@ -220,7 +220,7 @@ function renderSearch() {
       </div>
       <div class="category-bar">
         <span class="bar-label">規則種別</span>
-        ${(s.group === "私用規則" ? PRIVATE_CATEGORIES : CATEGORIES).map((c) => `<label><input type="checkbox" name="category" value="${c}" ${s.categories.includes(c) ? "checked" : ""}>${catLabel(c)}</label>`).join("")}
+        ${(s.group === "旧私用規則" ? PRIVATE_CATEGORIES : CATEGORIES).map((c) => `<label><input type="checkbox" name="category" value="${c}" ${s.categories.includes(c) ? "checked" : ""}>${catLabel(c)}</label>`).join("")}
       </div>
       <div class="search-box">
         <input id="q" type="search" value="${esc(s.q)}" placeholder="${placeholder}" aria-label="検索語">
@@ -274,7 +274,7 @@ function renderSearch() {
     const group = document.getElementById("status").value;
     if (group !== searchState.group) {
       searchState.group = group;
-      searchState.categories = [...(group === "私用規則" ? PRIVATE_CATEGORIES : CATEGORIES)];
+      searchState.categories = [...(group === "旧私用規則" ? PRIVATE_CATEGORIES : CATEGORIES)];
     } else {
       searchState.categories = [...form.querySelectorAll('input[name="category"]:checked')].map((x) => x.value);
     }
