@@ -533,6 +533,7 @@ function renderDetail(id, versionIdx) {
         <button type="button" data-tab="compare" class="${detailTab === "compare" ? "active" : ""}" ${versions.length ? "" : "disabled"}>条文比較</button>
         <button type="button" data-tab="cite" class="${detailTab === "cite" ? "active" : ""}">引用元</button>
       </div>
+      ${shownBody.includes("■") ? `<div class="notice">個人情報保護のため、一部黒塗りをしております。</div>` : ""}
       ${isPast ? `<div class="notice point-in-time">時点　${versions[versionIdx].enforced ? fmtDate(versions[versionIdx].enforced) : "過去の条文"}（過去の条文を表示しています。現行の条文は「規則改正履歴」から選べます）</div>` : ""}
       ${detailTab === "body" ? `<article class="body-text">${html || "<p>本文は未登録です。</p>"}</article>`
         : detailTab === "compare" ? compareHtml : citeHtml}
