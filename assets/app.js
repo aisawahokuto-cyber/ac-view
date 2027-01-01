@@ -644,9 +644,12 @@ function renderDetail(id, versionIdx) {
     try { await navigator.clipboard.writeText(location.href); e.target.textContent = "コピーしました"; }
     catch (_) { e.target.textContent = location.href; }
   });
-  app.querySelectorAll("[data-target]").forEach((a) => a.addEventListener("click", () => {
+  app.querySelectorAll("[data-target]").forEach((a) => a.addEventListener("click", (e) => {
+    e.preventDefault();
+    const panel = document.getElementById("toc-panel");
+    if (panel) panel.hidden = true;
     const el = document.getElementById(a.dataset.target);
-    if (el) el.scrollIntoView({ behavior: "smooth", block: "start" });
+    if (el) setTimeout(() => el.scrollIntoView({ behavior: "smooth", block: "start" }), 50);
   }));
 }
 
