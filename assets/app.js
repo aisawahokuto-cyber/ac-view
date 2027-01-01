@@ -530,7 +530,7 @@ function renderDetail(id, versionIdx) {
     <div class="body-col">
       <div class="version-info">
         <a href="javascript:void(0)" id="history-link">← 規則改正履歴</a>
-        <div id="history-panel" hidden>${historyItems}</div>
+        <div id="history-panel" hidden><div class="history-head">規則改正履歴</div>${historyItems}</div>
         <div class="version-date">${fmtDate(isPast ? versions[versionIdx].enforced : rule.enforced)} 施行${!isPast && rule.status !== "廃止" ? "　★ 現行施行" : ""}</div>
         ${isPast && versions[versionIdx].label && versions[versionIdx].label !== versions[versionIdx].title ? `<div class="version-sub">${esc(versions[versionIdx].label)}</div>` : ""}
         ${!isPast && rule.amendments ? `<div class="version-sub">${esc(String(rule.amendments).split("\n").filter(Boolean).pop() || "")}</div>` : ""}
