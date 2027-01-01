@@ -287,3 +287,9 @@ a.history-item:hover{background:var(--bar)}
   .mobile-bar select{flex:1;padding:12px;background:#fff;border:1px solid #999;border-radius:8px;font-size:16px}
   #history-panel .history-item{padding:14px 16px;font-size:16px}
 }
+
+#history-panel .history-item{display:block;padding:14px 16px;font-size:16px;color:var(--ink);text-decoration:none;border-bottom:1px solid var(--line);position:relative}
+#history-panel .history-item:last-child{border-bottom:none}
+#history-panel .history-item.current{background:#e3f0fa}
+#history-panel .history-item .star{float:right;color:#222}
+#history-panel .history-item .sub{color:var(--muted);font-size:13px;margin:4px 0 0 1em}
