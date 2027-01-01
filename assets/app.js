@@ -296,12 +296,13 @@ function renderSearch() {
   };
   form.addEventListener("submit", async (e) => {
     e.preventDefault();
-    if (!loaded && loadPromise) {
+    {
       const ov = document.createElement("div");
       ov.className = "spinner-overlay";
       ov.innerHTML = `<div class="spinner"></div><p>読み込み中…</p>`;
       document.body.appendChild(ov);
-      try { await loadPromise; } catch (_) {}
+      const wait = new Promise((r) => setTimeout(r, 450));
+      try { await Promise.all([loadPromise || Promise.resolve(), wait]); } catch (_) { await wait; }
       ov.remove();
     }
     apply(true);
