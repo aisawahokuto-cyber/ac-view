@@ -65,7 +65,7 @@ function formalNumber(r) {
   let m = n.match(/^令和([〇零一二三四五六七八九十百]+)細([〇零一二三四五六七八九十百]+)$/);
   if (m) return `${prefix}令和${m[1]}年細則第${m[2]}号`;
   m = n.match(/^令和([〇零一二三四五六七八九十百]+)布([〇零一二三四五六七八九十百]+)$/);
-  if (m) return `${prefix}令和${m[1]}年布令第${m[2]}号`;
+  if (m) return `${prefix}令和${m[1]}年${r.category === "布告" ? "布告" : "布令"}第${m[2]}号`;
   m = n.match(/^令和([〇零一二三四五六七八九十百]+)・([〇零一二三四五六七八九十百]+)・([〇零一二三四五六七八九十百]+)$/);
   if (m) return `${prefix}令和${m[1]}年${m[2]}月${m[3]}日`;
   return prefix + n;
