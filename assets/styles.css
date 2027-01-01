@@ -298,3 +298,8 @@ a.history-item:hover{background:var(--bar)}
 .history-head{color:#666;font-size:15px;padding:12px 16px;border-bottom:1px solid var(--line)}
 #history-panel .history-item{padding:18px 16px;font-size:17px;line-height:1.5}
 #history-panel .history-item .sub{font-size:15px;color:#333;margin:10px 0 0 1.6em}
+
+@media (max-width:760px){
+  #history-panel{position:fixed;inset:0;background:#fff;z-index:60;overflow:auto;margin:0;padding-bottom:40px}
+  .history-head{position:sticky;top:0;background:#fff;font-size:16px;padding:16px}
+}
