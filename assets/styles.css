@@ -339,3 +339,6 @@ a.history-item:hover{background:var(--bar)}
 .body-text p.article{margin:14px 0 2px}
 
 .body-text p.article .article-label{margin-right:.5em}
+
+.toc-chapter summary{padding:12px 6px}
+.toc-chapter summary::before{font-size:22px;display:inline-block;width:1.2em;vertical-align:-2px}
