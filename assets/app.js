@@ -59,6 +59,13 @@ function numberSortKey(rule) {
   const y = yearM ? kanjiToNum(yearM[1]) : 9999;
   return [catOrder < 0 ? 99 : catOrder, y, n, rule.title || ""];
 }
+function amendmentLabel(text) {
+  const m = String(text || "").match(/^令和([〇零一二三四五六七八九十百]+)(細|布)([〇零一二三四五六七八九十百]+)（(.+)）(?:による改正|による改題)?$/);
+  if (m) return `${m[4]}（令和${m[1]}年${m[2] === "細" ? "細則" : "布令"}第${m[3]}号）`;
+  const m2 = String(text || "").match(/^令和([〇零一二三四五六七八九十百]+)(細|布)([〇零一二三四五六七八九十百]+)(?:による改正|による改題)?$/);
+  if (m2) return `令和${m2[1]}年${m2[2] === "細" ? "細則" : "布令"}第${m2[3]}号による改正`;
+  return text;
+}
 function formalNumber(r) {
   const n = String(r.number || "");
   const prefix = isPrivate(r) ? "[旧]" : "";
@@ -533,7 +540,7 @@ function renderDetail(id, versionIdx) {
         <div id="history-panel" hidden><div class="history-head"><a href="javascript:void(0)" id="history-close">← 戻る</a>　規則改正履歴</div>${historyItems}</div>
         <div class="version-date">${fmtDate(isPast ? versions[versionIdx].enforced : rule.enforced)} 施行${!isPast && rule.status !== "廃止" ? "　★ 現行施行" : ""}</div>
         ${isPast && versions[versionIdx].label && versions[versionIdx].label !== versions[versionIdx].title ? `<div class="version-sub">${esc(versions[versionIdx].label)}</div>` : ""}
-        ${!isPast && rule.amendments ? `<div class="version-sub">${esc(String(rule.amendments).split("\n").filter(Boolean).pop() || "")}</div>` : ""}
+        ${!isPast && rule.amendments ? `<div class="version-sub">${esc(amendmentLabel(String(rule.amendments).split("\n").filter(Boolean).pop() || ""))}</div>` : ""}
       </div>
       <div class="mobile-bar">
         <button type="button" id="toc-btn">目次</button>
