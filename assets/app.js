@@ -579,10 +579,14 @@ function renderDetail(id, versionIdx) {
   </section>
   <div class="detail-layout">
     <aside class="toc toc-col">
-      <details class="toc-section" open>
-        <summary>目次</summary>
+      <div class="side-history">
+        <div class="side-head">規則改正履歴</div>
+        ${historyItems}
+      </div>
+      <div class="side-toc">
+        <div class="side-head">目次</div>
         ${tocHtml(toc)}
-      </details>
+      </div>
     </aside>
     <div class="body-col">
       <div class="version-info">
