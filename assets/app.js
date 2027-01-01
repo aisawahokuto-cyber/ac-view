@@ -399,7 +399,12 @@ function compareTable(rule, older, newerBody, newerDate) {
   }
   oldBlocks.forEach((b, i) => { if (!usedOld.has(i)) pairs.push({ old: b, neu: null }); });
   const blockHtml = (b, other, side) => {
-    if (!b) return `<td class="cmp-empty"></td>`;
+    if (!b) {
+      // 削除された条は「第○条　削除」と書く
+      if (side === "new" && other && /^第[〇零一二三四五六七八九十百]+条/.test(other.key))
+        return `<td class="cmp-change"><p>${esc(other.key)}　削除</p></td>`;
+      return `<td class="cmp-empty"></td>`;
+    }
     const same = other && b.lines.join("\n") === other.lines.join("\n");
     if (same) return `<td class="cmp-same">${b.lines.map((l) => `<p>${esc(l)}</p>`).join("")}</td>`;
     if (!other) return `<td class="cmp-change">${b.lines.map((l) => `<p><mark>${esc(l)}</mark></p>`).join("")}</td>`;
