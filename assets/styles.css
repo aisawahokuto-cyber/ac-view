@@ -316,3 +316,11 @@ a.history-item:hover{background:var(--bar)}
   #toc-panel li.article{margin-left:2em}
   #toc-close{position:fixed;bottom:18px;left:50%;transform:translateX(-50%);padding:10px 44px;background:#fff;border:1px solid #999;border-radius:8px;font-size:16px}
 }
+
+.toc-chapter summary{cursor:pointer;padding:5px 0;font-weight:bold;list-style:none}
+.toc-chapter summary::before{content:"▾ "}
+.toc-chapter:not([open]) summary::before{content:"▸ "}
+.toc-chapter summary::-webkit-details-marker{display:none}
+.toc-chapter ul{list-style:none;margin:0;padding:0 0 0 1.4em}
+.toc-chapter li{padding:3px 0;line-height:1.35}
+#toc-panel li{padding:4px 0;line-height:1.35}

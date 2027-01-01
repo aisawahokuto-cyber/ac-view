@@ -313,6 +313,7 @@ function renderBody(body, q) {
   const toc = [];
   let html = "";
   let artIdx = 0;
+  let pendingTitle = "";
   for (const raw of lines) {
     const line = raw.trim();
     if (!line) continue;
@@ -327,9 +328,13 @@ function renderBody(body, q) {
       const id = "sec-" + toc.length;
       toc.push({ id, label: line, chapter: true });
       html += `<h2 id="${id}">${esc(line)}</h2>`;
+    } else if (/^（.+）$/.test(line)) {
+      pendingTitle = line;
+      html += `<p class="article-title">${highlight(line, q)}</p>`;
     } else if (article) {
       const id = "art-" + (++artIdx);
-      toc.push({ id, label: article[1], chapter: false });
+      toc.push({ id, label: article[1] + (pendingTitle ? pendingTitle : ""), chapter: false });
+      pendingTitle = "";
       html += `<p class="article" id="${id}"><span class="article-label">${esc(article[1])}</span>${highlight(article[2], q)}</p>`;
     } else if (/^[〇零一二三四五六七八九十]+、/.test(line) || /^\d+\s/.test(line) || /^[０-９]/.test(line)) {
       html += `<p class="para">${highlight(line, q)}</p>`;
@@ -338,6 +343,22 @@ function renderBody(body, q) {
     }
   }
   return { html, toc };
+}
+function tocHtml(toc) {
+  if (!toc.length) return "<p>目次はありません。</p>";
+  let out = "", open = false;
+  for (const t of toc) {
+    if (t.chapter) {
+      if (open) out += "</ul></details>";
+      out += `<details class="toc-chapter" open><summary><a href="javascript:void(0)" data-target="${t.id}">${esc(t.label)}</a></summary><ul>`;
+      open = true;
+    } else {
+      if (!open) { out += "<ul>"; open = true; }
+      out += `<li class="article"><a href="javascript:void(0)" data-target="${t.id}">${esc(t.label)}</a></li>`;
+    }
+  }
+  if (open) out += "</ul></details>";
+  return out;
 }
 let detailTab = "body";
 let lastDetailId = "";
@@ -531,7 +552,7 @@ function renderDetail(id, versionIdx) {
     <aside class="toc toc-col">
       <details class="toc-section" open>
         <summary>目次</summary>
-        ${toc.length ? `<ul>${toc.map((t) => `<li class="${t.chapter ? "chapter" : "article"}"><a href="javascript:void(0)" data-target="${t.id}">${esc(t.label)}</a></li>`).join("")}</ul>` : "<p>目次はありません。</p>"}
+        ${tocHtml(toc)}
       </details>
     </aside>
     <div class="body-col">
@@ -550,7 +571,7 @@ function renderDetail(id, versionIdx) {
           <option value="cite" ${detailTab === "cite" ? "selected" : ""}>引用元</option>
         </select>
       </div>
-      <div id="toc-panel" hidden><div class="history-head">目次</div>${toc.length ? `<ul>${toc.map((t) => `<li class="${t.chapter ? "chapter" : "article"}"><a href="javascript:void(0)" data-target="${t.id}">${esc(t.label)}</a></li>`).join("")}</ul>` : "<p>目次はありません。</p>"}<button type="button" id="toc-close">完了</button></div>
+      <div id="toc-panel" hidden><div class="history-head">目次</div>${tocHtml(toc)}<button type="button" id="toc-close">完了</button></div>
       <div class="segment">
         <button type="button" data-tab="body" class="${detailTab === "body" ? "active" : ""}">条文</button>
         <button type="button" data-tab="compare" class="${detailTab === "compare" ? "active" : ""}" ${versions.length ? "" : "disabled"}>条文比較</button>
