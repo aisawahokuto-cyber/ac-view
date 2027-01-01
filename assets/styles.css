@@ -337,3 +337,5 @@ a.history-item:hover{background:var(--bar)}
 .body-text p.para{padding-left:0;text-indent:0;margin:2px 0}
 .body-text p.item{padding-left:1em;text-indent:0;margin:2px 0}
 .body-text p.article{margin:14px 0 2px}
+
+.body-text p.article .article-label{margin-right:.5em}

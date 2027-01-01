@@ -339,7 +339,7 @@ function renderBody(body, q) {
     } else if (/^[〇零一二三四五六七八九十]+、/.test(line)) {
       html += `<p class="item">${highlight(line, q)}</p>`;
     } else if (/^\d+\s/.test(line) || /^[０-９]/.test(line)) {
-      html += `<p class="para">${highlight(line, q)}</p>`;
+      html += `<p class="para">${highlight(line.replace(/^([０-９]+)[ \u3000]*/, "$1\u3000"), q)}</p>`;
     } else {
       html += `<p>${highlight(line, q)}</p>`;
     }
