@@ -225,3 +225,7 @@ a.history-item:hover{background:var(--bar)}
 .toc ul a.active{background:var(--selected);font-weight:700}
 .notice.point-in-time{background:#eef1f5;border-color:#c9d2de;font-weight:700}
 @media(max-width:760px){.segment{top:0}.toc-section summary{padding:12px 10px}}
+
+.check-row{display:flex;align-items:center;gap:6px;padding:4px 0;font-size:14px;cursor:pointer}
+.segment button:disabled{color:#9aa3ad;cursor:default;background:#f4f6f8}
+.badge.abolished{background:#555;color:#fff;border-color:#555}

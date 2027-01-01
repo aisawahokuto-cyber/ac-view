@@ -15,7 +15,7 @@ const app = document.getElementById("app");
 let rules = [];
 let loaded = false;
 let flashMessage = "";
-let searchState = { q: "", mode: "name", categories: [...CATEGORIES], field: "", status: "現行", kana: "", sort: "number" };
+let searchState = { q: "", mode: "name", categories: [...CATEGORIES], field: "", statuses: ["現行"], kana: "", sort: "number" };
 
 /* ---------- utils ---------- */
 const esc = (s) => String(s ?? "").replace(/[&<>"']/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" }[c]));
@@ -152,15 +152,13 @@ function route() {
 window.addEventListener("hashchange", route);
 
 /* ---------- 検索画面 ---------- */
-function filteredRules(ignoreStatus) {
+function filteredRules() {
   const s = searchState;
   const q = norm(s.q);
   let list = publicRules().filter((r) => {
     if (!s.categories.includes(r.category)) return false;
     if (s.field && r.field !== s.field) return false;
-    // 規則名・規則番号が検索語に当たる廃止規則は、状態の絞り込みにかかわらず出す
-    const titleHit = q && (norm(r.title).includes(q) || norm(r.number).includes(q));
-    if (!ignoreStatus && s.status && r.status !== s.status && !titleHit) return false;
+    if (!s.statuses.includes(r.status)) return false;
     if (s.kana && kanaRow(r.reading) !== s.kana) return false;
     if (q) {
       const hay = s.mode === "name" ? norm([r.title, r.reading].join(" "))
@@ -184,12 +182,7 @@ function renderSearch() {
   document.title = "AC-View｜愛沢北斗例規集";
   const s = searchState;
   const all = publicRules();
-  let list = filteredRules();
-  let statusFallback = false;
-  if (!list.length && s.status) {
-    const alt = filteredRules(true);
-    if (alt.length) { list = alt; statusFallback = true; }
-  }
+  const list = filteredRules();
   const charter = all.find((r) => r.id === "jiritsu-kensho");
   const placeholder = s.mode === "name" ? "規則名を入力してください"
     : s.mode === "number" ? "規則番号（例：令和八細十二）"
@@ -199,10 +192,7 @@ function renderSearch() {
     <form id="search-form">
       <div class="status-select-row">
         <select id="status" aria-label="表示する規則の状態">
-          <option value="現行" ${s.status === "現行" ? "selected" : ""}>現行規則</option>
-          <option value="未施行" ${s.status === "未施行" ? "selected" : ""}>未施行の規則</option>
-          <option value="廃止" ${s.status === "廃止" ? "selected" : ""}>廃止された規則</option>
-          <option value="" ${s.status === "" ? "selected" : ""}>すべての状態</option>
+          <option value="現行" selected>現行規則</option>
         </select>
       </div>
       <div class="mode-row" role="radiogroup" aria-label="検索方法">
@@ -225,6 +215,9 @@ function renderSearch() {
     <div class="results-layout">
       <aside class="filter-col" aria-label="絞り込み">
         <h2>絞り込み</h2>
+        <div class="field"><label>現行・廃止</label>
+          ${["現行", "廃止", "未施行"].map((x) => `<label class="check-row"><input type="checkbox" name="status" value="${x}" ${s.statuses.includes(x) ? "checked" : ""}>${x}</label>`).join("")}
+        </div>
         <div class="field"><label for="field">分野</label>
           <select id="field"><option value="">すべて</option>${FIELDS.map((f) => `<option ${s.field === f ? "selected" : ""}>${f}</option>`).join("")}</select></div>
         <div class="field"><label>五十音（規則名の読み）</label>
@@ -243,7 +236,6 @@ function renderSearch() {
       </aside>
       <section aria-label="検索結果">
         <p class="result-meta">検索結果 ${list.length} 件</p>
-        ${statusFallback ? `<div class="notice">「${esc(s.status === "現行" ? "現行規則" : s.status)}」には該当が無いため、すべての状態から表示しています。</div>` : ""}
         ${list.length ? `<ul class="result-list">
         ${list.map((r) => `
           <li class="result-item">
@@ -256,7 +248,7 @@ function renderSearch() {
             </div>
             ${s.q && s.mode === "keyword" ? `<div class="result-snippet">${snippet(r.body, s.q)}</div>` : ""}
           </li>`).join("")}
-        </ul>` : `<div class="empty">条件に合う規則がありません。検索方法や状態（廃止・未施行を含む）を見直してください。</div>`}
+        </ul>` : `<div class="empty">検索結果が見つかりませんでした。検索条件を変更して再度ご確認ください。</div>`}
       </section>
     </div>
   </div>
@@ -266,16 +258,17 @@ function renderSearch() {
     searchState.q = document.getElementById("q").value.trim();
     searchState.mode = form.querySelector('input[name="mode"]:checked').value;
     searchState.categories = [...form.querySelectorAll('input[name="category"]:checked')].map((x) => x.value);
-    searchState.status = document.getElementById("status").value;
+    searchState.statuses = [...app.querySelectorAll('input[name="status"]:checked')].map((x) => x.value);
     searchState.field = document.getElementById("field").value;
     searchState.sort = document.getElementById("sort").value;
     renderSearch();
   };
   form.addEventListener("submit", (e) => { e.preventDefault(); apply(); });
   form.querySelectorAll('input[name="mode"], input[name="category"]').forEach((el) => el.addEventListener("change", apply));
-  ["status", "field", "sort"].forEach((id) => document.getElementById(id).addEventListener("change", apply));
+  app.querySelectorAll('input[name="status"]').forEach((el) => el.addEventListener("change", apply));
+  ["field", "sort"].forEach((id) => document.getElementById(id).addEventListener("change", apply));
   document.getElementById("clear-btn").addEventListener("click", () => {
-    searchState = { q: "", mode: "name", categories: [...CATEGORIES], field: "", status: "現行", kana: "", sort: "number" };
+    searchState = { q: "", mode: "name", categories: [...CATEGORIES], field: "", statuses: ["現行"], kana: "", sort: "number" };
     renderSearch();
   });
   app.querySelectorAll(".kana-btn").forEach((b) => b.addEventListener("click", () => { searchState.kana = b.dataset.kana; apply(); }));
@@ -373,7 +366,7 @@ function renderDetail(id, versionIdx) {
       : `<p>この規則を引用している規則はありません。</p>`;
   }
   const historyItems = [
-    `<a class="history-item ${!isPast ? "current" : ""}" href="#/rule/${encodeURIComponent(rule.id)}">▤ ${fmtDate(rule.enforced)} 施行<div class="sub">★現行施行</div></a>`,
+    `<a class="history-item ${!isPast ? "current" : ""}" href="#/rule/${encodeURIComponent(rule.id)}">▤ ${fmtDate(rule.enforced)} 施行${rule.status === "廃止" ? "" : `<div class="sub">★現行施行</div>`}</a>`,
     ...versions.map((v, i) => ({ v, i })).reverse().map(({ v, i }) =>
       `<a class="history-item ${isPast && versionIdx === i ? "current" : ""}" href="#/rule/${encodeURIComponent(rule.id)}/v/${i}">▤ ${v.enforced ? fmtDate(v.enforced) + " 施行" : "過去の条文"}</a>`)
   ].join("");
@@ -413,7 +406,7 @@ function renderDetail(id, versionIdx) {
     <div class="body-col">
       <div class="segment">
         <button type="button" data-tab="body" class="${detailTab === "body" ? "active" : ""}">条文</button>
-        <button type="button" data-tab="compare" class="${detailTab === "compare" ? "active" : ""}">条文比較</button>
+        <button type="button" data-tab="compare" class="${detailTab === "compare" ? "active" : ""}" ${versions.length ? "" : "disabled"}>条文比較</button>
         <button type="button" data-tab="cite" class="${detailTab === "cite" ? "active" : ""}">引用元</button>
       </div>
       ${isPast ? `<div class="notice point-in-time">時点　${versions[versionIdx].enforced ? fmtDate(versions[versionIdx].enforced) : "過去の条文"}（過去の条文を表示しています。現行の条文は「規則改正履歴」から選べます）</div>` : ""}
