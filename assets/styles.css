@@ -367,3 +367,6 @@ a.history-item:hover{background:var(--bar)}
 }
 
 .site-header{position:sticky;top:0;z-index:50;background:#fff}
+
+.detail-band{position:sticky;top:57px;z-index:40;background:#fff}
+@media (max-width:760px){.detail-band{top:53px}}
