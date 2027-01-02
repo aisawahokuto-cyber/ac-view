@@ -553,7 +553,7 @@ function renderDetail(id, versionIdx) {
     return m ? `（令和${m[1]}年${m[2] === "細" ? "細則" : "布令"}第${m[3]}号）` : "";
   };
   const historyItems = [
-    `<a class="history-item ${!isPast ? "current" : ""}" href="#/rule/${encodeURIComponent(rule.id)}"><span>${esc(enforcedText(rule))}</span>${rule.status === "廃止" ? "" : `<span class="star" title="現行施行">★</span>`}${amendLines.length ? `<div class="sub">${esc(amendNumber(amendLines[amendLines.length - 1]))}</div>` : `<div class="sub">（新規制定）</div>`}</a>`,
+    `<a class="history-item ${!isPast ? "current" : ""}" href="#/rule/${encodeURIComponent(rule.id)}"><span>${esc(enforcedText(rule))}</span>${rule.status !== "現行" ? "" : `<span class="star" title="現行施行">★</span>`}${amendLines.length ? `<div class="sub">${esc(amendNumber(amendLines[amendLines.length - 1]))}</div>` : `<div class="sub">（新規制定）</div>`}</a>`,
     ...versions.map((v, i) => ({ v, i })).reverse().map(({ v, i }) =>
       `<a class="history-item ${isPast && versionIdx === i ? "current" : ""}" href="#/rule/${encodeURIComponent(rule.id)}/v/${i}"><span>${v.enforced ? fmtDate(v.enforced) + " 施行" : "過去の条文"}</span>${i === 0 ? `<div class="sub">（新規制定）</div>` : amendLines[i - 1] ? `<div class="sub">${esc(amendNumber(amendLines[i - 1]))}</div>` : ""}</a>`)
   ].join("");
@@ -592,7 +592,7 @@ function renderDetail(id, versionIdx) {
       <div class="version-info">
         <a href="javascript:void(0)" id="history-link">← 規則改正履歴</a>
         <div id="history-panel" hidden><div class="history-head"><a href="javascript:void(0)" id="history-close">← 戻る</a>　規則改正履歴</div>${historyItems}</div>
-        <div class="version-date">${isPast ? fmtDate(versions[versionIdx].enforced) + " 施行" : esc(enforcedText(rule))}${!isPast && rule.status !== "廃止" ? "　★ 現行施行" : ""}</div>
+        <div class="version-date">${isPast ? fmtDate(versions[versionIdx].enforced) + " 施行" : esc(enforcedText(rule))}${!isPast && rule.status === "現行" ? "　★ 現行施行" : ""}</div>
         ${isPast && versions[versionIdx].label && versions[versionIdx].label !== versions[versionIdx].title ? `<div class="version-sub">${esc(versions[versionIdx].label)}</div>` : ""}
         ${!isPast && rule.amendments ? `<div class="version-sub">${esc(amendmentLabel(String(rule.amendments).split("\n").filter(Boolean).pop() || ""))}</div>` : ""}
       </div>
