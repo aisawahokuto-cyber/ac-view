@@ -919,7 +919,9 @@ function renderForm(id) {
 }
 
 /* ---------- init ---------- */
-(async function init() {
+function setHeaderH(){const h=document.querySelector(".site-header");if(h)document.documentElement.style.setProperty("--header-h",h.offsetHeight+"px");}
+window.addEventListener("resize",setHeaderH);
+(async function init() { setHeaderH();
   const note = document.getElementById("mode-note");
   if (note) note.textContent = API_URL ? "" : "現在ローカルモードで表示しています（データはこのブラウザ内に保存されます）。";
   rules = seedRules().map((r) => ({ ...r, category: normalizeCategory(r.category) }));

@@ -371,3 +371,6 @@ a.history-item:hover{background:var(--bar)}
 .detail-band{position:sticky;top:73px;z-index:40;background:#fff}
 
 .detail-band{box-shadow:0 1px 0 var(--line);padding-bottom:6px;margin-bottom:0}
+
+.detail-band{top:var(--header-h,72px)}
+@media (max-width:760px){.detail-band{top:var(--header-h,72px)}}
