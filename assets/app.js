@@ -170,6 +170,7 @@ function route() {
     const vIdx = parts[2] === "v" && parts[3] !== undefined ? parseInt(parts[3], 10) : -1;
     return renderDetail(decodeURIComponent(parts[1]), Number.isNaN(vIdx) ? -1 : vIdx);
   }
+  if (parts[0] === "help") return renderHelp();
   if (parts[0] === "admin") {
     if (parts[1] === "new") return renderForm(null);
     if (parts[1] === "edit" && parts[2]) return renderForm(decodeURIComponent(parts[2]));
@@ -682,6 +683,27 @@ function renderDetail(id, versionIdx) {
   }));
 }
 
+function renderHelp() {
+  document.title = "使い方｜AC-View 愛沢北斗例規集";
+  app.innerHTML = `<div class="search-wrap help-page">
+    <h1>AC-Viewの使い方</h1>
+    <h2>規則を探す</h2>
+    <p>トップ画面で、現行規則・未施行規則・廃止規則・旧私用規則を選び、規則名・キーワード・規則番号のいずれかで検索できます。規則番号は「令和八細十二」のような略式でも「令和八年細則第十二号」の正式表記でも検索できます。規則種別のチェックで対象を絞れます。</p>
+    <h2>検索結果を絞り込む</h2>
+    <p>検索結果画面の「絞り込み」ボタンから、分野・五十音・並び順で絞り込めます。条件を変えたら、もう一度「検索」を押してください。</p>
+    <h2>条文を読む</h2>
+    <p>規則名を押すと条文が表示されます。「目次」から章・条へ飛べます。条文／条文比較／引用元を切り替えられます。</p>
+    <h2>改正履歴と過去の条文</h2>
+    <p>「規則改正履歴」には施行日と、その下に改正した規則の番号（新規制定の場合は（新規制定））が表示されます。過去の施行日を選ぶと、その時点の条文が表示されます。★は現行施行の版に付きます。</p>
+    <h2>条文比較</h2>
+    <p>表示中の版と、その直前の版の違いだけが表示されます。変わった文字には黄色のマーカーが付きます。「前の差分箇所」「次の差分箇所」で移動できます。</p>
+    <h2>引用元</h2>
+    <p>その規則を引用している他の規則が表示されます。</p>
+    <h2>旧私用規則について</h2>
+    <p>高等学校私用規則とその細則・布告・規定書は「旧私用規則」にまとめてあります。規定書など黒塗りのある規則には、個人情報保護のため一部黒塗りをしております。</p>
+  </div>`;
+  window.scrollTo(0,0);
+}
 /* ---------- 管理者画面 ---------- */
 function adminToken() { return sessionStorage.getItem(TOKEN_KEY) || ""; }
 function modeNotice() {
