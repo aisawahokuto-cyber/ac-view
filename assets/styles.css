@@ -374,3 +374,5 @@ a.history-item:hover{background:var(--bar)}
 
 .detail-band{top:var(--header-h,72px)}
 @media (max-width:760px){.detail-band{top:var(--header-h,72px)}}
+
+.detail-band{top:calc(var(--header-h,72px) - 1px);box-shadow:0 0 0 100vmax #fff;clip-path:inset(0 -100vmax)}
